@@ -58,8 +58,8 @@ export const SKILL_CATEGORIES: SkillCategory[] = [
     label: "AI & Machine Learning",
     skills: [
       { label: "LLM APIs", details: "OpenAI, Gemini, Groq", color: "#8b5cf6", icon: "" },
-      { label: "AI agents", details: "LangGraph, RAG, tool calling", color: "#a78bfa", icon: "" },
-      { label: "Edge AI", details: "NVIDIA Jetson, llama.cpp, Docker", color: "#76b900", icon: "" },
+      { label: "AI agents", details: "LangGraph, RAG, MCP", color: "#a78bfa", icon: "" },
+      { label: "Edge AI", details: "NVIDIA Jetson, local LLMs", color: "#76b900", icon: "" },
       { label: "PyTorch", color: "#ee4c2c", icon: `${DEVICON}/pytorch/pytorch-original.svg` },
       { label: "Scikit-learn", color: "#f7931e", icon: `${DEVICON}/scikitlearn/scikitlearn-original.svg` }
     ]
@@ -80,6 +80,7 @@ export const SKILL_CATEGORIES: SkillCategory[] = [
     skills: [
       { label: "Version control", details: "Git, GitHub, GitLab, Bitbucket", color: "#f1502f", icon: `${DEVICON}/git/git-original.svg` },
       { label: "GitLab CI/CD", color: "#fc6d26", icon: `${DEVICON}/gitlab/gitlab-original.svg` },
+      { label: "Docker", color: "#2496ed", icon: `${DEVICON}/docker/docker-original.svg` },
       { label: "Command line", details: "Linux, Bash", color: "#fcc624", icon: `${DEVICON}/linux/linux-original.svg` },
       { label: "Testing", details: "Cypress, Postman, Bruno", color: "#69d3a7", icon: `${DEVICON}/cypressio/cypressio-original.svg` },
       { label: "Project tools", details: "Jira, Confluence", color: "#0052cc", icon: `${DEVICON}/jira/jira-original.svg` }

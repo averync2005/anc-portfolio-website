@@ -129,7 +129,7 @@ export default function ContactForm() {
       <div className="grid w-full gap-1.5 mb-4">
         <Label htmlFor="content">Your Message</Label>
         <Textarea
-          placeholder="What's on your mind? Whether you want to collaborate, have an opportunity to share, or just have a question, I'd love to hear it."
+          placeholder="Tell me a bit about what you're working on or what you'd like to talk about. Opportunities, collaborations, and questions are all welcome."
           id="content"
           required
           maxLength={MESSAGE_MAX_LENGTH}
