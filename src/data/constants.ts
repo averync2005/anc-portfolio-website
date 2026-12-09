@@ -1,7 +1,7 @@
 /**
  * Shared site content
  * - Skills shown in the Skills section, grouped into rows (most to least confident within each row)
- * - Broad skills list their specific tools in `details`
+ * - Broad skills list their specific tools in `details` (always 2 or more, otherwise the chip is just the tool)
  * - Theme toggle jokes
  */
 
@@ -41,14 +41,15 @@ export const SKILL_CATEGORIES: SkillCategory[] = [
       { label: "Python", color: "#3776ab", icon: `${DEVICON}/python/python-original.svg` },
       { label: "C", color: "#a8b9cc", icon: `${DEVICON}/c/c-original.svg` },
       { label: "C++", color: "#00599c", icon: `${DEVICON}/cplusplus/cplusplus-original.svg` },
-      { label: "Java", color: "#007396", icon: `${DEVICON}/java/java-original.svg` }
+      { label: "Java", color: "#007396", icon: `${DEVICON}/java/java-original.svg` },
+      { label: "Verilog", color: "#7f52ff", icon: "" }
     ]
   },
   {
     label: "Backend & Cloud",
     skills: [
       { label: "Node.js", details: "Koa, Express", color: "#6cc24a", icon: `${DEVICON}/nodejs/nodejs-original.svg` },
-      { label: "Python APIs", details: "FastAPI", color: "#009688", icon: `${DEVICON}/fastapi/fastapi-original.svg` },
+      { label: "FastAPI", color: "#009688", icon: `${DEVICON}/fastapi/fastapi-original.svg` },
       { label: "Databases", details: "MongoDB Atlas, PostgreSQL, Supabase", color: "#47a248", icon: `${DEVICON}/mongodb/mongodb-original.svg` },
       { label: "AWS", color: "#ff9900", icon: "" }
     ]
@@ -56,7 +57,9 @@ export const SKILL_CATEGORIES: SkillCategory[] = [
   {
     label: "AI & Machine Learning",
     skills: [
-      { label: "LLM applications", details: "RAG, OpenAI API, usage tracking", color: "#8b5cf6", icon: "" },
+      { label: "LLM APIs", details: "OpenAI, Gemini, Groq", color: "#8b5cf6", icon: "" },
+      { label: "AI agents", details: "LangGraph, RAG, tool calling", color: "#a78bfa", icon: "" },
+      { label: "Edge AI", details: "NVIDIA Jetson, llama.cpp, Docker", color: "#76b900", icon: "" },
       { label: "PyTorch", color: "#ee4c2c", icon: `${DEVICON}/pytorch/pytorch-original.svg` },
       { label: "Scikit-learn", color: "#f7931e", icon: `${DEVICON}/scikitlearn/scikitlearn-original.svg` }
     ]
@@ -66,7 +69,7 @@ export const SKILL_CATEGORIES: SkillCategory[] = [
     skills: [
       { label: "Microcontrollers", details: "Raspberry Pi, Arduino, TI Tiva C", color: "#c51a4a", icon: `${DEVICON}/raspberrypi/raspberrypi-original.svg` },
       { label: "CAD", details: "SolidWorks (CSWA certified), Fusion 360", color: "#e2001a", icon: "" },
-      { label: "FPGA design", details: "Verilog", color: "#7c3aed", icon: "" },
+      { label: "FPGAs", color: "#7c3aed", icon: "" },
       { label: "Test equipment", details: "oscilloscopes, DC power supplies, multimeters", color: "#22c55e", icon: "" },
       { label: "Circuit prototyping", details: "breadboards, perfboards, soldering", color: "#94a3b8", icon: "" },
       { label: "3D printing", color: "#f97316", icon: "" }
@@ -76,8 +79,8 @@ export const SKILL_CATEGORIES: SkillCategory[] = [
     label: "Dev Tools & Testing",
     skills: [
       { label: "Version control", details: "Git, GitHub, GitLab, Bitbucket", color: "#f1502f", icon: `${DEVICON}/git/git-original.svg` },
-      { label: "CI/CD", details: "GitLab pipelines", color: "#fc6d26", icon: `${DEVICON}/gitlab/gitlab-original.svg` },
-      { label: "Linux", details: "Bash", color: "#4eaa25", icon: `${DEVICON}/bash/bash-original.svg` },
+      { label: "GitLab CI/CD", color: "#fc6d26", icon: `${DEVICON}/gitlab/gitlab-original.svg` },
+      { label: "Command line", details: "Linux, Bash", color: "#fcc624", icon: `${DEVICON}/linux/linux-original.svg` },
       { label: "Testing", details: "Cypress, Postman, Bruno", color: "#69d3a7", icon: `${DEVICON}/cypressio/cypressio-original.svg` },
       { label: "Project tools", details: "Jira, Confluence", color: "#0052cc", icon: `${DEVICON}/jira/jira-original.svg` }
     ]
