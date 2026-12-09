@@ -21,7 +21,7 @@ import { config } from "@/data/config";
 // Image settings
 // ---------------------------------
 
-export const alt = `${config.author}, Computer Engineer`;
+export const alt = `${config.author}, Computer Engineering student at Lehigh University`;
 export const size = { width: 1200, height: 630 };  // Standard Open Graph size
 export const contentType = "image/png";
 
@@ -55,7 +55,7 @@ export default function OpenGraphImage() {
         <div style={{ fontSize: 104, fontWeight: 800, lineHeight: 1 }}>{config.author}</div>
         <div style={{ fontSize: 40, color: "#d4d4d4", marginTop: 28 }}>{config.tagline}</div>
         <div style={{ fontSize: 30, color: "#a3a3a3", marginTop: 40 }}>
-          Embodied AI · Robotics · IoT · Computer Engineering @ Lehigh
+          {config.focus}
         </div>
       </div>
     ),

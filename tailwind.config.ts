@@ -1,30 +1,65 @@
-import type { Config } from "tailwindcss";
+/**
+ * Tailwind config
+ * - Theme colors read the CSS variables in globals.css (so light/dark switching is pure CSS)
+ * - Two fonts: sans (Inter, reading text) and display (Archivo Black, headings)
+ * - Every Tailwind color is also exposed as a CSS variable (ex. var(--zinc-800))
+ */
 
-const {
-  default: flattenColorPalette,
-} = require("tailwindcss/lib/util/flattenColorPalette");
+
+
+
+// ---------------------------------
+// Imports
+// ---------------------------------
+
+import type { Config, PluginAPI } from "tailwindcss/types/config";
+import animatePlugin from "tailwindcss-animate";
+
+const flattenColorPalette = require("tailwindcss/lib/util/flattenColorPalette").default;  // Internal helper with no type file
+
+
+
+
+// ---------------------------------
+// addVariablesForColors
+// ---------------------------------
+
+/**
+ * Plugin that adds each Tailwind color as a global CSS variable (ex. --gray-200)
+ */
+function addVariablesForColors({ addBase, theme }: PluginAPI) {
+  const allColors: Record<string, string> = flattenColorPalette(theme("colors"));
+
+  const colorVariables: Record<string, string> = {};
+  for (const colorName of Object.keys(allColors)) {
+    colorVariables[`--${colorName}`] = allColors[colorName];
+  }
+
+  addBase({ ":root": colorVariables });
+}
+
+
+
+
+// ---------------------------------
+// Config
+// ---------------------------------
 
 const config = {
   darkMode: ["class"],
-  content: [
-    "./pages/**/*.{ts,tsx}",
-    "./components/**/*.{ts,tsx}",
-    "./app/**/*.{ts,tsx}",
-    "./src/**/*.{ts,tsx}",
-  ],
-  prefix: "",
+  content: ["./src/**/*.{ts,tsx}"],
   theme: {
     container: {
       center: true,
       padding: "2rem",
       screens: {
-        "2xl": "1400px",
-      },
+        "2xl": "1400px"
+      }
     },
     extend: {
       fontFamily: {
         sans: ["var(--font-sans)", "sans-serif"],
-        display: ["var(--font-display)", "sans-serif"],
+        display: ["var(--font-display)", "sans-serif"]
       },
       colors: {
         border: "hsl(var(--border))",
@@ -35,66 +70,48 @@ const config = {
         brand: "var(--brand)",
         primary: {
           DEFAULT: "hsl(var(--primary))",
-          foreground: "hsl(var(--primary-foreground))",
+          foreground: "hsl(var(--primary-foreground))"
         },
         secondary: {
           DEFAULT: "hsl(var(--secondary))",
-          foreground: "hsl(var(--secondary-foreground))",
+          foreground: "hsl(var(--secondary-foreground))"
         },
         destructive: {
           DEFAULT: "hsl(var(--destructive))",
-          foreground: "hsl(var(--destructive-foreground))",
+          foreground: "hsl(var(--destructive-foreground))"
         },
         muted: {
           DEFAULT: "hsl(var(--muted))",
-          foreground: "hsl(var(--muted-foreground))",
+          foreground: "hsl(var(--muted-foreground))"
         },
         accent: {
           DEFAULT: "hsl(var(--accent))",
-          foreground: "hsl(var(--accent-foreground))",
+          foreground: "hsl(var(--accent-foreground))"
         },
         popover: {
           DEFAULT: "hsl(var(--popover))",
-          foreground: "hsl(var(--popover-foreground))",
+          foreground: "hsl(var(--popover-foreground))"
         },
         card: {
           DEFAULT: "hsl(var(--card))",
-          foreground: "hsl(var(--card-foreground))",
-        },
+          foreground: "hsl(var(--card-foreground))"
+        }
       },
       borderRadius: {
         lg: "var(--radius)",
         md: "calc(var(--radius) - 2px)",
-        sm: "calc(var(--radius) - 4px)",
-      },
-      keyframes: {
-        "accordion-down": {
-          from: { height: "0" },
-          to: { height: "var(--radix-accordion-content-height)" },
-        },
-        "accordion-up": {
-          from: { height: "var(--radix-accordion-content-height)" },
-          to: { height: "0" },
-        },
-      },
-      animation: {
-        "accordion-down": "accordion-down 0.2s ease-out",
-        "accordion-up": "accordion-up 0.2s ease-out",
-      },
-    },
+        sm: "calc(var(--radius) - 4px)"
+      }
+    }
   },
-  plugins: [require("tailwindcss-animate"), addVariablesForColors],
+  plugins: [animatePlugin, addVariablesForColors]
 } satisfies Config;
 
-export default config;
-// This plugin adds each Tailwind color as a global CSS variable, e.g. var(--gray-200).
-function addVariablesForColors({ addBase, theme }: any) {
-  let allColors = flattenColorPalette(theme("colors"));
-  let newVars = Object.fromEntries(
-    Object.entries(allColors).map(([key, val]) => [`--${key}`, val])
-  );
 
-  addBase({
-    ":root": newVars,
-  });
-}
+
+
+// ---------------------------------
+// Export
+// ---------------------------------
+
+export default config;

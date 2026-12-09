@@ -3,7 +3,9 @@
 /**
  * About section
  * - Bio paragraphs on the left
- * - Portrait plus an endless scrolling photo rail on the right (photos auto-discovered from public/assets/about)
+ * - Portrait plus an endless scrolling photo rail on the right
+ * - Photos come from public/assets/about/ automatically (a file named "portrait" with any extension is the portrait)
+ * - Rail photos show in filename order, and their filenames double as alt text
  */
 
 
@@ -20,6 +22,8 @@ import { motion } from "framer-motion";
 
 // Assets
 import type { AssetFile } from "@/app/api/assets/route";
+import { useAssetFolder } from "@/hooks/use-asset-folder";
+import { getPhotoAlt } from "@/lib/photos";
 
 // Components
 import SectionWrapper from "../ui/section-wrapper";
@@ -34,28 +38,32 @@ import { SectionHeader } from "./section-header";
 
 // Files
 const ABOUT_FOLDER = "assets/about";
-const PORTRAIT_FILENAME = "Portrait.jpg";
+const PORTRAIT_NAME = "portrait";  // Matched without the extension, any capitalization
 
-// Bio (one string per paragraph, the contact link is added after the last one)
+// Bio (one string per paragraph, the contact link goes after the last one)
 const PARAGRAPHS = [
-  "I grew up in Morningside Heights in Manhattan. Through high school I did youth advocacy work at CCC, helped run events, and did Model UN. It taught me how to hold my own in a room and how to lead a conversation. I liked that work, but I kept coming back to the same conclusion: for the problems I care about, building something is more effective than debating it.",
-  "At Lehigh I study Computer Engineering alongside IDEAS, an interdisciplinary honors program. I've had two internships doing software work, first at a car-leasing startup and then on DNV's MLOps team. I'm also President of LUSI, our campus engineering, space, and robotics club, and I founded Lehigh's BridgeUSA chapter. Along the way I coauthored a paper published at IEEE GHTC 2024.",
-  "I love being in the middle of a hard problem with a good group of people. That part hasn't changed since CCC.",
-  "I'm driven by the belief that engineering and entrepreneurship are two of the key tools capable of addressing today's global problems. The work I want to do sits in embodied AI, deployment and automation engineering, and IoT, and I'm most drawn to it when it's pointed at problems that matter. Think sensor networks that help farms use less water, or robots that inspect aging bridges and water pipes.",
-  "Outside of engineering I've been rock climbing since I was 13, competed for a while, and still climb every week. I also lift, read a lot (online serials and paperbacks), always have music on, and usually have a random personal project going. And I love spending time outside with friends."
+  "I grew up in Morningside Heights in Manhattan. In high school I did youth advocacy with Citizens' Committee for Children of New York. I also helped run events and competed in Model UN. That work taught me how to hold my own in a room and lead a conversation. Over time, though, I found myself wanting to help build the solutions we were discussing. That's a big part of why I chose engineering.",
+  "At Lehigh University I study Computer Engineering alongside IDEAS (Integrated Degree in Engineering, Arts and Sciences), an interdisciplinary honors program. In my first year I joined a research fellowship on plastic waste in the Philippines. Through it I coauthored a paper published at IEEE GHTC 2024, a conference on technology for humanitarian challenges. Since then I've had two software internships. The first was at a car-leasing startup in New York. The second was at DNV, a global energy and risk management company. On campus I'm President of the Lehigh University Space Initiative (LUSI). LUSI is an engineering, space, and robotics club. I also founded Lehigh's chapter of BridgeUSA, a national organization for respectful political discussion.",
+  "I love being in the middle of a hard problem with a good group of people. That part hasn't changed since high school.",
+  "I'm driven by the belief that engineering and entrepreneurship are two of the key tools capable of addressing today's global problems. The fields I'm most drawn to are embodied AI, deployment and automation engineering, and IoT. Embodied AI means robots and devices that use AI to act in the physical world. IoT (the Internet of Things) means networks of connected sensors and devices. I'm most excited when that work helps people directly. For example, sensor networks can help farms use less water, and robots can inspect aging bridges.",
+  "Outside of engineering, I've been rock climbing since I was 13. I competed for a while, and I still climb every week. I also lift and read a lot, from online serials to paperbacks. There's almost always music playing, and I usually have a random personal project going. Most of all, I love spending time outside with friends."
 ];
 
-// Photo filename -> alt text (photos without an entry fall back to a generic description)
-const PHOTO_ALTS: Record<string, string> = {
-  "Portrait.jpg": "Avery Nudell-Cook holding an umbrella on a city street",
-  "2.jpg": "Avery and friends around a laptop in a campus lounge",
-  "2a.JPEG": "Selfie in suits at NHSMUN 2024, where Avery was an Assistant Director",
-  "about me 2.jpg": "Selfie with friends at a group dinner",
-  "about me.jpg": "Avery and friends on a beach at sunset",
-  "z3.jpg": "Group of friends standing behind a ping-pong table"
-};
-
 const FALLBACK_ALT = "Photo of Avery Nudell-Cook";
+const PORTRAIT_ALT = "Portrait of Avery Nudell-Cook";
+
+
+
+
+// ---------------------------------
+// isPortrait
+// ---------------------------------
+
+// Portrait = any image whose name (minus extension) is "portrait"
+function isPortrait(file: AssetFile) {
+  const baseName = file.name.replace(/\.[^.]+$/, "").toLowerCase();
+  return ((file.kind === "image") && (baseName === PORTRAIT_NAME));
+}
 
 
 
@@ -67,12 +75,14 @@ const FALLBACK_ALT = "Photo of Avery Nudell-Cook";
 /**
  * Framer Motion props for a fade-and-rise entrance, played once when scrolled into view
  */
-const fadeUp = (delay = 0) => ({
-  initial: { opacity: 0, y: 20 },
-  whileInView: { opacity: 1, y: 0 },
-  transition: { duration: 0.5, ease: "easeOut", delay },
-  viewport: { once: true, margin: "-60px" }
-});
+function fadeUp(delay: number = 0) {
+  return {
+    initial: { opacity: 0, y: 20 },
+    whileInView: { opacity: 1, y: 0 },
+    transition: { duration: 0.5, ease: "easeOut", delay },
+    viewport: { once: true, margin: "-60px" }
+  };
+}
 
 
 
@@ -86,20 +96,20 @@ const fadeUp = (delay = 0) => ({
  * - Renders the list twice and shifts by one copy's height to fake an infinite loop
  * - Eases toward the target offset every animation frame
  */
-const PhotoRail = ({ photos }: { photos: AssetFile[] }) => {
+function PhotoRail({ photos }: { photos: AssetFile[] }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
-  const currentRef = useRef(0);
-  const targetRef = useRef(0);
+  const currentOffsetRef = useRef(0);
+  const targetOffsetRef = useRef(0);
   const frameRef = useRef<number | null>(null);
   const touchStartYRef = useRef(0);
 
-  const looped = useMemo(() => [...photos, ...photos], [photos]);  // Two copies for the seamless wrap
+  const loopedPhotos = useMemo(() => [...photos, ...photos], [photos]);  // Two copies for the seamless wrap
 
-  // Resetting scroll position whenever the photo set changes
+  // Resetting the scroll position whenever the photo set changes
   useEffect(() => {
-    currentRef.current = 0;
-    targetRef.current = 0;
+    currentOffsetRef.current = 0;
+    targetOffsetRef.current = 0;
   }, [photos]);
 
   useEffect(() => {
@@ -109,46 +119,47 @@ const PhotoRail = ({ photos }: { photos: AssetFile[] }) => {
       return;
     }
 
-    const getSetHeight = () => (list.scrollHeight / 2);
+    function getCopyHeight() {
+      return (list!.scrollHeight / 2);
+    }
 
-    const handleWheel = (event: WheelEvent) => {
+    function handleWheel(event: WheelEvent) {
       event.preventDefault();
       event.stopPropagation();
-      targetRef.current += event.deltaY;
-    };
+      targetOffsetRef.current += event.deltaY;
+    }
 
-    const handleTouchStart = (event: TouchEvent) => {
+    function handleTouchStart(event: TouchEvent) {
       touchStartYRef.current = event.touches[0].clientY;
-    };
+    }
 
-    const handleTouchMove = (event: TouchEvent) => {
+    function handleTouchMove(event: TouchEvent) {
       event.preventDefault();
-      const deltaY = touchStartYRef.current - event.touches[0].clientY;
-      targetRef.current += deltaY;
+      targetOffsetRef.current += touchStartYRef.current - event.touches[0].clientY;
       touchStartYRef.current = event.touches[0].clientY;
-    };
+    }
 
-    const tick = () => {
-      currentRef.current += (targetRef.current - currentRef.current) * 0.1;  // Easing 10% of the remaining distance per frame
+    function tick() {
+      currentOffsetRef.current += (targetOffsetRef.current - currentOffsetRef.current) * 0.1;  // Easing 10% of the remaining distance per frame
 
-      const setHeight = getSetHeight();
-      if (setHeight > 0) {
-        let display = currentRef.current % setHeight;
-        if (display < 0) {
-          display += setHeight;
+      const copyHeight = getCopyHeight();
+      if (copyHeight > 0) {
+        let shownOffset = currentOffsetRef.current % copyHeight;
+        if (shownOffset < 0) {
+          shownOffset += copyHeight;
         }
-        list.style.transform = `translateY(-${display}px)`;
+        list!.style.transform = `translateY(-${shownOffset}px)`;
 
         // Rebasing both offsets after many loops (prevents float drift in long sessions)
-        if (Math.abs(currentRef.current) > (setHeight * 100)) {
-          const shift = Math.floor(currentRef.current / setHeight) * setHeight;
-          currentRef.current -= shift;
-          targetRef.current -= shift;
+        if (Math.abs(currentOffsetRef.current) > (copyHeight * 100)) {
+          const shift = Math.floor(currentOffsetRef.current / copyHeight) * copyHeight;
+          currentOffsetRef.current -= shift;
+          targetOffsetRef.current -= shift;
         }
       }
 
       frameRef.current = requestAnimationFrame(tick);
-    };
+    }
 
     frameRef.current = requestAnimationFrame(tick);
     container.addEventListener("wheel", handleWheel, { passive: false });
@@ -165,65 +176,34 @@ const PhotoRail = ({ photos }: { photos: AssetFile[] }) => {
     };
   }, []);
 
-  if (photos.length === 0) {
-    return null;
-  }
-
   return (
     <div ref={containerRef} className="overflow-hidden max-h-[25rem] rounded-b-xl" style={{ touchAction: "none" }} data-lenis-prevent>
       {/* pb-3 matches gap-3 so scrollHeight / 2 is exactly one copy's height */}
       <div ref={listRef} className="flex flex-col gap-3 pb-3 will-change-transform">
-        {looped.map((photo, photoIndex) => (
-          <div
-            key={photoIndex}
-            className="w-full aspect-[4/3] shrink-0 rounded-xl overflow-hidden border border-border bg-secondary/20"
-          >
-            <img
-              src={photo.src}
-              alt={(photoIndex < photos.length) ? (PHOTO_ALTS[photo.name] ?? FALLBACK_ALT) : ""}  // Second copy is decorative (screen readers skip it)
-              className="w-full h-full object-cover"
-              loading="lazy"
-            />
-          </div>
-        ))}
+        {loopedPhotos.map((photo, photoIndex) => {
+          let altText = "";  // Second copy is decorative (screen readers skip it)
+          if (photoIndex < photos.length) {
+            altText = getPhotoAlt(photo.name, FALLBACK_ALT);
+          }
+
+          return (
+            <div
+              key={photoIndex}
+              className="w-full aspect-[4/3] shrink-0 rounded-xl overflow-hidden border border-border bg-secondary/20"
+            >
+              {(photo.kind === "image") && (
+                <img src={photo.src} alt={altText} className="w-full h-full object-cover" loading="lazy" />
+              )}
+              {(photo.kind === "video") && (
+                <video src={photo.src} className="w-full h-full object-cover" autoPlay muted loop playsInline />
+              )}
+            </div>
+          );
+        })}
       </div>
     </div>
   );
-};
-
-
-
-
-// ---------------------------------
-// PortraitSlot
-// ---------------------------------
-
-/**
- * Portrait photo, or a dashed placeholder telling where to add it if the file is missing
- */
-const PortraitSlot = ({ src }: { src: string }) => {
-  const [failed, setFailed] = useState(false);
-
-  if (failed) {
-    return (
-      <div className="w-full shrink-0 h-56 rounded-xl border border-dashed border-border bg-secondary/10 flex items-center justify-center text-xs text-muted-foreground/50">
-        add Portrait.jpg → public/assets/about/
-      </div>
-    );
-  }
-
-  return (
-    <div className="w-full shrink-0 max-h-72 rounded-xl overflow-hidden border border-border bg-secondary/20">
-      <img
-        src={src}
-        alt={PHOTO_ALTS[PORTRAIT_FILENAME]}
-        className="w-full h-full object-cover"
-        style={{ aspectRatio: "4/5", maxHeight: "18rem" }}
-        onError={() => setFailed(true)}
-      />
-    </div>
-  );
-};
+}
 
 
 
@@ -233,23 +213,22 @@ const PortraitSlot = ({ src }: { src: string }) => {
 // ---------------------------------
 
 /**
- * Bio copy next to the portrait and photo rail
+ * Bio copy next to the portrait and photo rail (each side only shows if its photos exist)
  */
-const AboutSection = () => {
-  const [railPhotos, setRailPhotos] = useState<AssetFile[]>([]);
+export default function AboutSection() {
+  const files = useAssetFolder(ABOUT_FOLDER);
 
-  // Loading every photo in the about folder except the portrait (API returns them sorted)
-  useEffect(() => {
-    fetch(`/api/assets?folder=${encodeURIComponent(ABOUT_FOLDER)}`)
-      .then((response) => response.json())
-      .then((data) => {
-        const files: AssetFile[] = data.files ?? [];
-        setRailPhotos(files.filter((file) => (file.name.toLowerCase() !== PORTRAIT_FILENAME.toLowerCase())));
-      })
-      .catch(() => {});  // Rail just stays hidden if the folder can't be read
-  }, []);
-
-  const portraitSrc = `/${ABOUT_FOLDER}/${PORTRAIT_FILENAME}`;
+  // Splitting the folder into the portrait and everything else
+  let portrait: AssetFile | null = null;
+  const railPhotos: AssetFile[] = [];
+  for (const file of files) {
+    if ((portrait === null) && isPortrait(file)) {
+      portrait = file;
+    }
+    else {
+      railPhotos.push(file);
+    }
+  }
 
   return (
     <SectionWrapper id="about" className="max-w-5xl mx-auto px-4 md:px-8 py-20 min-h-screen flex flex-col justify-center">
@@ -258,6 +237,7 @@ const AboutSection = () => {
       <div className="grid grid-cols-1 md:grid-cols-5 gap-12 md:gap-16 md:items-start">
         {/* Bio */}
         <div className="md:col-span-3 space-y-5 font-sans text-base text-slate-600 dark:text-slate-300 leading-relaxed">
+          {/* .map returns one paragraph per string (JSX can't hold a for-loop) */}
           {PARAGRAPHS.map((text, paragraphIndex) => (
             <motion.p key={paragraphIndex} {...fadeUp(paragraphIndex * 0.08)}>
               {text}
@@ -269,14 +249,23 @@ const AboutSection = () => {
               href="#contact"
               className="text-foreground underline underline-offset-4 decoration-border hover:decoration-primary transition-colors duration-200"
             >
-              If any of that overlaps with what you&apos;re building, I&apos;d love to talk.
+              Working on something in this space? I&apos;d love to hear about it.
             </Link>
           </motion.p>
         </div>
 
         {/* Portrait and photo rail */}
         <motion.div className="md:col-span-2 flex flex-col gap-3" {...fadeUp(0.15)}>
-          <PortraitSlot src={portraitSrc} />
+          {portrait && (
+            <div className="w-full shrink-0 max-h-72 rounded-xl overflow-hidden border border-border bg-secondary/20">
+              <img
+                src={portrait.src}
+                alt={PORTRAIT_ALT}
+                className="w-full h-full object-cover"
+                style={{ aspectRatio: "4/5", maxHeight: "18rem" }}
+              />
+            </div>
+          )}
 
           {(railPhotos.length > 0) && (
             <div className="rounded-xl border border-border overflow-hidden bg-secondary/10">
@@ -292,13 +281,4 @@ const AboutSection = () => {
       </div>
     </SectionWrapper>
   );
-};
-
-
-
-
-// ---------------------------------
-// Export
-// ---------------------------------
-
-export default AboutSection;
+}

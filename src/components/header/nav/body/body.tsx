@@ -1,71 +1,110 @@
 "use client";
-import { motion } from "framer-motion";
+
+/**
+ * Menu link list (each link's letters animate in one at a time)
+ */
+
+
+
+
+// ---------------------------------
+// Imports
+// ---------------------------------
+
+// React and Next
+import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useParams } from "next/navigation";
+import { motion } from "framer-motion";
+
+// Styles and animation
 import styles from "./style.module.scss";
 import { translate } from "../../anim";
-import { Link as LinkType } from "@/types";
 import { cn } from "@/lib/utils";
-import { useParams } from "next/navigation";
-import { useEffect, useState } from "react";
+
+// Types and components
+import { Link as LinkType } from "@/types";
 import FunnyThemeToggle from "@/components/theme/funny-theme-toggle";
 
-interface BodyProps {
-  links: LinkType[];
-  setIsActive: (isActive: boolean) => void;
+
+
+
+// ---------------------------------
+// splitIntoLetters
+// ---------------------------------
+
+/**
+ * One animated <span> per letter
+ * - Letters enter left to right and leave right to left
+ */
+function splitIntoLetters(word: string) {
+  const letters: JSX.Element[] = [];
+
+  for (let letterIndex = 0; letterIndex < word.length; letterIndex++) {
+    const enterDelay = letterIndex * 0.02;
+    const exitDelay = (word.length - letterIndex) * 0.01;
+
+    letters.push(
+      <motion.span
+        className="pointer-events-none"
+        custom={[enterDelay, exitDelay]}
+        variants={translate}
+        initial="initial"
+        animate="enter"
+        exit="exit"
+        key={word[letterIndex] + letterIndex}
+      >
+        {word[letterIndex]}
+      </motion.span>
+    );
+  }
+
+  return letters;
 }
 
+
+
+
+// ---------------------------------
+// Body
+// ---------------------------------
+
+type BodyProps = {
+  links: LinkType[];
+  setIsActive: (isActive: boolean) => void;
+};
+
+/**
+ * Links plus the phone-only theme toggle
+ * - The link for the current page and section is underlined
+ */
 export default function Body({ links, setIsActive }: BodyProps) {
   const params = useParams();
   const [currentHref, setCurrentHref] = useState("/");
 
+  // Rechecking the URL whenever the route changes
   useEffect(() => {
-    if (typeof window === "undefined") return;
-    const { pathname, hash } = window.location;
-    setCurrentHref(pathname + hash);
+    setCurrentHref(window.location.pathname + window.location.hash);
   }, [params]);
-
-  const getChars = (word: string) => {
-    const chars: JSX.Element[] = [];
-    word.split("").forEach((char, i) => {
-      chars.push(
-        <motion.span
-          className="pointer-events-none"
-          custom={[i * 0.02, (word.length - i) * 0.01]}
-          variants={translate}
-          initial="initial"
-          animate="enter"
-          exit="exit"
-          key={char + i}
-        >
-          {char}
-        </motion.span>
-      );
-    });
-    return chars;
-  };
 
   return (
     <div className={cn(styles.body, "flex flex-col items-end md:flex-row")}>
       <FunnyThemeToggle className="w-6 h-6 mr-6 flex md:hidden" />
-      {links.map((link, index) => {
-        const { title, href, target } = link;
-        const isActive = currentHref === href;
+      {/* .map returns one menu link per entry (JSX can't hold a for-loop) */}
+      {links.map((link) => {
+        const isCurrent = (currentHref === link.href);
 
         return (
-          <Link
-            key={`l_${index}`}
-            href={href}
-            target={target}
-            className="cursor-can-hover rounded-lg"
-          >
+          <Link key={link.href} href={link.href} target={link.target} className="cursor-can-hover rounded-lg">
             <motion.p
               className={cn(
                 "rounded-lg transition-colors duration-200 hover:text-foreground",
-                isActive ? "text-foreground underline" : "text-muted-foreground"
+                isCurrent && "text-foreground underline",
+                !isCurrent && "text-muted-foreground"
               )}
               onClick={() => setIsActive(false)}
             >
-              {getChars(title)}
+              {splitIntoLetters(link.title)}
             </motion.p>
           </Link>
         );

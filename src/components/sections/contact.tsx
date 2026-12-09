@@ -27,7 +27,7 @@ import SectionWrapper from "../ui/section-wrapper";
 /**
  * Display-font headline above a card holding the form (card text in the body font)
  */
-const ContactSection = () => {
+export default function ContactSection() {
   return (
     <SectionWrapper id="contact" className="min-h-screen max-w-5xl mx-auto px-4 md:px-8 py-24 flex flex-col justify-center">
       <h2 className="text-4xl md:text-7xl font-bold text-foreground text-center mb-14">
@@ -51,13 +51,4 @@ const ContactSection = () => {
       </Card>
     </SectionWrapper>
   );
-};
-
-
-
-
-// ---------------------------------
-// Export
-// ---------------------------------
-
-export default ContactSection;
+}

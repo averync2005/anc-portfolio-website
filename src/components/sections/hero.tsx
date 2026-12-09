@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Landing hero (name, tagline, resume and contact buttons, social links)
+ * Landing hero (name, tagline, focus line, resume and contact buttons, social links)
  */
 
 
@@ -36,9 +36,10 @@ import ScrollDownIcon from "../scroll-down-icon";
 // ---------------------------------
 
 /**
- * Full-height landing block, revealed after the preloader finishes
+ * Full-height landing block, revealed after the loading screen finishes
+ * - Each line blurs in a little after the one above it
  */
-const HeroSection = () => {
+export default function HeroSection() {
   const { isLoading } = usePreloader();
   const [firstName, lastName] = config.author.split(" ");
 
@@ -50,19 +51,15 @@ const HeroSection = () => {
             "h-[calc(100dvh-3rem)] md:h-[calc(100dvh-4rem)] z-[2]",
             "col-span-1",
             "flex flex-col justify-start md:justify-center items-center md:items-start",
-            "pt-28 sm:pb-16 md:p-20 md:pt-28 lg:p-24 xl:p-28"
+            "px-6 pt-28 sm:pb-16 md:p-20 md:pt-28 lg:p-24 xl:p-28"
           )}
         >
           {!isLoading && (
             <div className="flex flex-col">
+              {/* Name and taglines */}
               <div>
                 <BlurIn delay={0.7}>
-                  <p
-                    className={cn(
-                      "md:self-start mt-4 font-thin text-md text-slate-600 dark:text-slate-300",
-                      "cursor-default font-display sm:text-xl md:text-xl whitespace-nowrap bg-clip-text"
-                    )}
-                  >
+                  <p className="md:self-start mt-4 font-thin text-md text-slate-600 dark:text-slate-300 cursor-default font-display sm:text-xl md:text-xl whitespace-nowrap">
                     Hi, I am
                     <br className="md:hidden" />
                   </p>
@@ -72,23 +69,18 @@ const HeroSection = () => {
                   <h1
                     className={cn(
                       "-ml-[6px] leading-none font-thin text-slate-900 dark:text-white text-left",
-                      "font-thin text-5xl sm:text-6xl md:text-7xl lg:text-8xl xl:text-9xl",
+                      "text-5xl sm:text-6xl md:text-7xl lg:text-8xl xl:text-9xl",
                       "cursor-default font-display"
                     )}
                   >
-                    {firstName}
+                    {firstName}{" "}  {/* Space keeps the names apart on mobile, where there's no line break */}
                     <br className="md:block hidden" />
                     {lastName}
                   </h1>
                 </BlurIn>
 
                 <BlurIn delay={1.2}>
-                  <p
-                    className={cn(
-                      "md:self-start md:mt-4 font-thin text-md text-slate-600 dark:text-slate-300",
-                      "cursor-default font-display sm:text-xl md:text-xl bg-clip-text"
-                    )}
-                  >
+                  <p className="md:self-start md:mt-4 font-thin text-md text-slate-600 dark:text-slate-300 cursor-default font-display sm:text-xl md:text-xl">
                     {config.tagline}
                   </p>
                 </BlurIn>
@@ -102,7 +94,7 @@ const HeroSection = () => {
 
               {/* Buttons */}
               <div className="mt-8 flex flex-col gap-3 w-fit">
-                <Link href={process.env.NEXT_PUBLIC_RESUME_URL ?? "#"} target="_blank" className="flex-1">
+                <Link href={config.resumeUrl} target="_blank" className="flex-1">
                   <BoxReveal delay={2} width="100%">
                     <Button className="flex items-center gap-2 w-full">
                       <File size={24} />
@@ -111,19 +103,19 @@ const HeroSection = () => {
                   </BoxReveal>
                 </Link>
                 <div className="md:self-start flex gap-3">
-                  <Link href={"#contact"}>
-                    <Button variant={"outline"} className="block w-full overflow-hidden">
+                  <Link href="#contact">
+                    <Button variant="outline" className="block w-full overflow-hidden">
                       Get In Touch
                     </Button>
                   </Link>
                   <div className="flex items-center h-full gap-2">
                     <Link href={config.social.github} target="_blank" className="cursor-can-hover" aria-label="GitHub">
-                      <Button variant={"outline"}>
+                      <Button variant="outline">
                         <SiGithub size={24} />
                       </Button>
                     </Link>
                     <Link href={config.social.linkedin} target="_blank" className="cursor-can-hover" aria-label="LinkedIn">
-                      <Button variant={"outline"}>
+                      <Button variant="outline">
                         <SiLinkedin size={24} />
                       </Button>
                     </Link>
@@ -141,13 +133,4 @@ const HeroSection = () => {
       </div>
     </SectionWrapper>
   );
-};
-
-
-
-
-// ---------------------------------
-// Export
-// ---------------------------------
-
-export default HeroSection;
+}

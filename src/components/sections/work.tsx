@@ -3,8 +3,8 @@
 /**
  * Work section
  * - Experience and Projects groups, each newest first
- * - Expandable cards (one per organization, roles stacked on a timeline)
- * - Photos auto-discovered from each card's asset folder on first open
+ * - Expandable cards (one per organization, several roles stacked on a timeline)
+ * - Each card shows whatever photos and videos are in its folder, loaded the first time it opens
  */
 
 
@@ -30,6 +30,7 @@ import { SectionHeader } from "./section-header";
 // Content and assets
 import work, { WorkGroup, WorkItem, WorkMedia, WorkRole } from "@/data/work";
 import { useAssetFolder } from "@/hooks/use-asset-folder";
+import { getPhotoAlt } from "@/lib/photos";
 import type { AssetFile } from "@/app/api/assets/route";
 
 
@@ -52,25 +53,28 @@ const GROUPS: { id: WorkGroup; label: string }[] = [
 // ---------------------------------
 
 /**
- * Section wrapper rendering each group label followed by its cards
+ * Group label followed by that group's cards, for each group
  */
-const WorkSection = () => {
+export default function WorkSection() {
   return (
-    <SectionWrapper
-      id="work"
-      className="max-w-4xl mx-auto px-4 md:px-8 py-20 min-h-screen flex flex-col justify-center"
-    >
+    <SectionWrapper id="work" className="max-w-4xl mx-auto px-4 md:px-8 py-20 min-h-screen flex flex-col justify-center">
       <SectionHeader id="work" title="Work" className="mb-12" />
 
       <div className="flex flex-col gap-12">
         {GROUPS.map((group) => {
-          const items = work.filter((item) => (item.group === group.id));
+          const groupItems: WorkItem[] = [];
+          for (const item of work) {
+            if (item.group === group.id) {
+              groupItems.push(item);
+            }
+          }
 
           return (
             <div key={group.id} className="flex flex-col gap-4">
               <GroupLabel label={group.label} />
-              {items.map((item, index) => (
-                <WorkCard key={item.id} item={item} index={index} />
+              {/* .map returns one card per item (JSX can't hold a for-loop) */}
+              {groupItems.map((item, itemIndex) => (
+                <WorkCard key={item.id} item={item} index={itemIndex} />
               ))}
             </div>
           );
@@ -78,7 +82,7 @@ const WorkSection = () => {
       </div>
     </SectionWrapper>
   );
-};
+}
 
 
 
@@ -87,10 +91,8 @@ const WorkSection = () => {
 // GroupLabel
 // ---------------------------------
 
-/**
- * Small uppercase divider above each group (matches the Skills row labels)
- */
-const GroupLabel = ({ label }: { label: string }) => {
+// Small uppercase divider above each group (matches the Skills row labels)
+function GroupLabel({ label }: { label: string }) {
   return (
     <div className="flex items-center gap-3">
       <span className="font-sans text-xs font-medium uppercase tracking-widest text-slate-600 dark:text-slate-300">
@@ -99,7 +101,7 @@ const GroupLabel = ({ label }: { label: string }) => {
       <div className="h-px flex-1 bg-border" />
     </div>
   );
-};
+}
 
 
 
@@ -110,14 +112,12 @@ const GroupLabel = ({ label }: { label: string }) => {
 
 /**
  * Expandable card for one organization or project
- * - Header always shows every role title and the newest role's one-liner
- * - Asset folder only fetched the first time the card opens
+ * - Header always shows every role title and the card's one quote
+ * - Photo folder is only fetched the first time the card opens
  */
-const WorkCard = ({ item, index }: { item: WorkItem; index: number }) => {
+function WorkCard({ item, index }: { item: WorkItem; index: number }) {
   const [isOpen, setIsOpen] = useState(false);
-
-  const folder = item.assetsFolder ?? `assets/work/${item.id}`;
-  const discoveredFiles = useAssetFolder(folder, isOpen);
+  const discoveredFiles = useAssetFolder(`assets/work/${item.id}`, isOpen);
 
   const hasRoleTitles = item.roles.some((role) => (role.title !== undefined));
   const isMultiRole = (item.roles.length > 1);
@@ -132,12 +132,13 @@ const WorkCard = ({ item, index }: { item: WorkItem; index: number }) => {
       <Card
         className={cn(
           "border-border bg-card font-sans transition-colors duration-200",
-          isOpen ? "border-primary/20 shadow-md" : "hover:border-primary/10 hover:shadow-sm"
+          isOpen && "border-primary/20 shadow-md",
+          !isOpen && "hover:border-primary/10 hover:shadow-sm"
         )}
       >
         {/* Header (always visible, toggles the card) */}
         <button
-          onClick={() => setIsOpen((open) => !open)}
+          onClick={() => setIsOpen(!isOpen)}
           className="w-full text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-xl"
           aria-expanded={isOpen}
         >
@@ -161,19 +162,14 @@ const WorkCard = ({ item, index }: { item: WorkItem; index: number }) => {
                 <Badge variant="outline" className="font-mono text-xs font-normal whitespace-nowrap">
                   {item.date}
                 </Badge>
-                <ChevronDown
-                  className={cn(
-                    "w-4 h-4 text-muted-foreground transition-transform duration-300",
-                    isOpen && "rotate-180"
-                  )}
-                />
+                <ChevronDown className={cn("w-4 h-4 text-muted-foreground transition-transform duration-300", isOpen && "rotate-180")} />
               </div>
             </div>
 
             {hasRoleTitles && <RoleList roles={item.roles} />}
 
             <p className="text-sm font-medium text-foreground/80 italic leading-relaxed mt-1">
-              &ldquo;{item.roles[0].oneliner}&rdquo;
+              &ldquo;{item.oneliner}&rdquo;
             </p>
           </CardHeader>
         </button>
@@ -190,20 +186,19 @@ const WorkCard = ({ item, index }: { item: WorkItem; index: number }) => {
             >
               <CardContent className="pt-0">
                 <div className="border-t border-border pt-5 space-y-6">
-                  {isMultiRole ? (
+                  {isMultiRole && (
                     <div className="space-y-8">
-                      {item.roles.map((role, roleIndex) => (
-                        <RoleSection key={role.title ?? roleIndex} role={role} showOneliner={roleIndex > 0} />
+                      {item.roles.map((role) => (
+                        <RoleSection key={role.date} role={role} />
                       ))}
                     </div>
-                  ) : (
-                    <RoleBody role={item.roles[0]} />
                   )}
+                  {!isMultiRole && <RoleBody role={item.roles[0]} />}
 
                   {item.media && (item.media.length > 0) && <MediaList media={item.media} />}
 
                   {(discoveredFiles.length > 0) && (
-                    <DiscoveredAssets files={discoveredFiles} alts={item.alts} fallbackAlt={item.name} />
+                    <FolderMedia files={discoveredFiles} fallbackAlt={`${item.name} photo`} />
                   )}
                 </div>
               </CardContent>
@@ -213,7 +208,7 @@ const WorkCard = ({ item, index }: { item: WorkItem; index: number }) => {
       </Card>
     </motion.div>
   );
-};
+}
 
 
 
@@ -223,32 +218,23 @@ const WorkCard = ({ item, index }: { item: WorkItem; index: number }) => {
 // ---------------------------------
 
 /**
- * Compact role titles and dates in the card header (dot timeline when there are several)
+ * Compact role titles in the card header (dots and dates only when there are several)
  */
-const RoleList = ({ roles }: { roles: WorkRole[] }) => {
+function RoleList({ roles }: { roles: WorkRole[] }) {
   const isMultiRole = (roles.length > 1);
 
   return (
     <ul className="flex flex-col gap-1 mt-1 mb-2">
-      {roles.map((role, roleIndex) => (
-        <li key={role.title ?? roleIndex} className="flex items-baseline gap-2 text-sm">
-          {isMultiRole && (
-            <span
-              className={cn(
-                "w-1.5 h-1.5 rounded-full shrink-0 translate-y-[-1px]",
-                (roleIndex === 0) ? "bg-primary" : "bg-muted-foreground/40"
-              )}
-            />
-          )}
+      {roles.map((role) => (
+        <li key={role.date} className="flex items-baseline gap-2 text-sm">
+          {isMultiRole && <span className="w-1.5 h-1.5 rounded-full shrink-0 translate-y-[-1px] bg-muted-foreground/60" />}
           <span className="text-foreground/90">{role.title}</span>
-          {isMultiRole && (
-            <span className="text-xs text-muted-foreground font-mono whitespace-nowrap">{role.date}</span>
-          )}
+          {isMultiRole && <span className="text-xs text-muted-foreground font-mono whitespace-nowrap">{role.date}</span>}
         </li>
       ))}
     </ul>
   );
-};
+}
 
 
 
@@ -258,9 +244,9 @@ const RoleList = ({ roles }: { roles: WorkRole[] }) => {
 // ---------------------------------
 
 /**
- * One role inside an expanded multi-role card (timeline line + dot on the left)
+ * One role inside an expanded multi-role card (timeline line and dot on the left)
  */
-const RoleSection = ({ role, showOneliner }: { role: WorkRole; showOneliner: boolean }) => {
+function RoleSection({ role }: { role: WorkRole }) {
   return (
     <div className="relative pl-5 border-l border-border">
       <span className="absolute -left-[5px] top-1.5 w-2.5 h-2.5 rounded-full bg-primary/70 ring-4 ring-card" />
@@ -270,16 +256,10 @@ const RoleSection = ({ role, showOneliner }: { role: WorkRole; showOneliner: boo
         <span className="text-xs text-muted-foreground font-mono whitespace-nowrap">{role.date}</span>
       </div>
 
-      {showOneliner && (
-        <p className="text-sm font-medium text-foreground/80 italic leading-relaxed mb-3">
-          &ldquo;{role.oneliner}&rdquo;
-        </p>
-      )}
-
       <RoleBody role={role} />
     </div>
   );
-};
+}
 
 
 
@@ -288,10 +268,8 @@ const RoleSection = ({ role, showOneliner }: { role: WorkRole; showOneliner: boo
 // RoleBody
 // ---------------------------------
 
-/**
- * Story paragraphs plus any media tied to this role
- */
-const RoleBody = ({ role }: { role: WorkRole }) => {
+// Story paragraphs plus any media tied to this role
+function RoleBody({ role }: { role: WorkRole }) {
   return (
     <div className="space-y-4">
       <div className="space-y-4 text-sm text-muted-foreground leading-relaxed">
@@ -303,7 +281,7 @@ const RoleBody = ({ role }: { role: WorkRole }) => {
       {role.media && (role.media.length > 0) && <MediaList media={role.media} />}
     </div>
   );
-};
+}
 
 
 
@@ -313,11 +291,19 @@ const RoleBody = ({ role }: { role: WorkRole }) => {
 // ---------------------------------
 
 /**
- * Links grouped on one wrapping row, embeds and photos stacked below them
+ * Links on one wrapping row, embeds and photos stacked below them
  */
-const MediaList = ({ media }: { media: WorkMedia[] }) => {
-  const links = media.filter((entry) => (entry.type === "link"));
-  const embeds = media.filter((entry) => (entry.type !== "link"));
+function MediaList({ media }: { media: WorkMedia[] }) {
+  const links: WorkMedia[] = [];
+  const embeds: WorkMedia[] = [];
+  for (const entry of media) {
+    if (entry.type === "link") {
+      links.push(entry);
+    }
+    else {
+      embeds.push(entry);
+    }
+  }
 
   return (
     <div className="space-y-4 pt-2">
@@ -333,57 +319,55 @@ const MediaList = ({ media }: { media: WorkMedia[] }) => {
       ))}
     </div>
   );
-};
+}
 
 
 
 
 // ---------------------------------
-// DiscoveredAssets
+// FolderMedia
 // ---------------------------------
 
 /**
- * Photos and videos found in the card's asset folder
- * - Alt text looked up by filename (falls back to the card name)
+ * Every photo and video found in the card's folder
+ * - One photo fills the width, two or more sit in a 2-column grid
  */
-const DiscoveredAssets = ({
-  files,
-  alts,
-  fallbackAlt
-}: {
-  files: AssetFile[];
-  alts?: Record<string, string>;
-  fallbackAlt: string;
-}) => {
-  const images = files.filter((file) => (file.kind === "image"));
-  const videos = files.filter((file) => (file.kind === "video"));
-
-  const altFor = (file: AssetFile) => alts?.[file.name] ?? `${fallbackAlt} photo`;
+function FolderMedia({ files, fallbackAlt }: { files: AssetFile[]; fallbackAlt: string }) {
+  const images: AssetFile[] = [];
+  const videos: AssetFile[] = [];
+  for (const file of files) {
+    if (file.kind === "image") {
+      images.push(file);
+    }
+    else {
+      videos.push(file);
+    }
+  }
 
   return (
     <div className="space-y-3 pt-2">
       {(images.length === 1) && (
         <div className="w-full rounded-xl overflow-hidden border border-border">
-          <img src={images[0].src} alt={altFor(images[0])} className="w-full object-cover" loading="lazy" />
+          <img src={images[0].src} alt={getPhotoAlt(images[0].name, fallbackAlt)} className="w-full object-cover" loading="lazy" />
         </div>
       )}
       {(images.length > 1) && (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-          {images.map((file) => (
-            <div key={file.src} className="rounded-xl overflow-hidden border border-border">
-              <img src={file.src} alt={altFor(file)} className="w-full h-auto" loading="lazy" />
+          {images.map((image) => (
+            <div key={image.src} className="rounded-xl overflow-hidden border border-border">
+              <img src={image.src} alt={getPhotoAlt(image.name, fallbackAlt)} className="w-full h-auto" loading="lazy" />
             </div>
           ))}
         </div>
       )}
-      {videos.map((file) => (
-        <div key={file.src} className="w-full rounded-xl overflow-hidden border border-border">
-          <video src={file.src} controls className="w-full" style={{ maxHeight: "24rem" }} />
+      {videos.map((video) => (
+        <div key={video.src} className="w-full rounded-xl overflow-hidden border border-border">
+          <video src={video.src} controls className="w-full" style={{ maxHeight: "24rem" }} />
         </div>
       ))}
     </div>
   );
-};
+}
 
 
 
@@ -393,28 +377,34 @@ const DiscoveredAssets = ({
 // ---------------------------------
 
 /**
- * One explicit media entry, dispatched on its type (youtube, slides, link, photo, photo grid)
+ * One media entry written into work.ts (YouTube, Google Slides, link, or photo)
  */
-const MediaItem = ({ media }: { media: WorkMedia }) => {
-  switch (media.type) {
-    case "youtube":
-      return (
-        <div className="space-y-2">
-          <div className="w-full aspect-video rounded-xl overflow-hidden border border-border">
-            <iframe
-              src={`https://www.youtube-nocookie.com/embed/${media.videoId}${media.timestamp ? `?start=${media.timestamp}` : ""}`}
-              title="YouTube video"
-              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-              allowFullScreen
-              className="w-full h-full"
-            />
-          </div>
-          {media.caption && <p className="text-xs text-muted-foreground/70 italic">{media.caption}</p>}
-        </div>
-      );
+function MediaItem({ media }: { media: WorkMedia }) {
+  if (media.type === "youtube") {
+    let startParameter = "";
+    if (media.timestamp) {
+      startParameter = `?start=${media.timestamp}`;  // Seconds into the video
+    }
 
-    case "google-slides": {
-      const slideIframe = (
+    return (
+      <div className="space-y-2">
+        <div className="w-full aspect-video rounded-xl overflow-hidden border border-border">
+          <iframe
+            src={`https://www.youtube-nocookie.com/embed/${media.videoId}${startParameter}`}
+            title="YouTube video"
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+            allowFullScreen
+            className="w-full h-full"
+          />
+        </div>
+        {media.caption && <p className="text-xs text-muted-foreground/70 italic">{media.caption}</p>}
+      </div>
+    );
+  }
+
+  if (media.type === "google-slides") {
+    return (
+      <div className="space-y-2">
         <div className="w-full aspect-video rounded-xl overflow-hidden border border-border">
           <iframe
             src={`https://docs.google.com/presentation/d/${media.slideId}/embed?start=false&loop=false`}
@@ -423,85 +413,33 @@ const MediaItem = ({ media }: { media: WorkMedia }) => {
             className="w-full h-full"
           />
         </div>
-      );
-
-      return (
-        <div className="space-y-2">
-          {media.sidePhoto ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {slideIframe}
-              <div className="rounded-xl overflow-hidden border border-border">
-                <img src={media.sidePhoto} alt="" className="w-full h-full object-cover" />
-              </div>
-            </div>
-          ) : (
-            slideIframe
-          )}
-          {media.caption && <p className="text-xs text-muted-foreground/70 italic">{media.caption}</p>}
-        </div>
-      );
-    }
-
-    case "link":
-      return (
-        <Link href={media.url} target="_blank" rel="noopener noreferrer">
-          <Badge
-            variant="outline"
-            className="gap-1.5 text-xs font-normal cursor-pointer hover:bg-primary/10 hover:border-primary/40 hover:text-primary transition-all duration-200 py-1.5 px-3"
-          >
-            <ExternalLink className="w-3 h-3 shrink-0" />
-            {media.label}
-          </Badge>
-        </Link>
-      );
-
-    case "photo":
-      return (
-        <div className="space-y-1.5">
-          <div className="w-full rounded-xl overflow-hidden border border-border">
-            <img src={media.src} alt={media.alt ?? ""} className="w-full object-cover" />
-          </div>
-          {media.caption && <p className="text-xs text-muted-foreground/70 italic">{media.caption}</p>}
-        </div>
-      );
-
-    case "photo-grid": {
-      const columnClasses: Record<number, string> = {
-        1: "grid-cols-1",
-        2: "grid-cols-1 sm:grid-cols-2",
-        3: "grid-cols-1 sm:grid-cols-3"
-      };
-      const colClass = columnClasses[media.columns] ?? "grid-cols-2 sm:grid-cols-4";  // 4+ columns
-
-      return (
-        <div className={`grid gap-2 ${colClass}`}>
-          {media.srcs.map((src) => (
-            <div key={src} className="aspect-[4/3] rounded-xl overflow-hidden border border-border">
-              <img src={src} alt="" className="w-full h-full object-cover" />
-            </div>
-          ))}
-        </div>
-      );
-    }
-
-    case "photo-placeholder":
-      return (
-        <div className="w-full rounded-xl border border-dashed border-border bg-secondary/10 py-8 flex flex-col items-center justify-center gap-2 text-center">
-          <p className="text-xs text-muted-foreground/50">{media.label ?? "Photo"}</p>
-          <p className="text-xs text-muted-foreground/30 font-mono">public/assets/work/{media.folder}/</p>
-        </div>
-      );
-
-    default:
-      return null;
+        {media.caption && <p className="text-xs text-muted-foreground/70 italic">{media.caption}</p>}
+      </div>
+    );
   }
-};
 
+  if (media.type === "link") {
+    return (
+      <Link href={media.url} target="_blank" rel="noopener noreferrer">
+        <Badge
+          variant="outline"
+          className="gap-1.5 text-xs font-normal cursor-pointer hover:bg-primary/10 hover:border-primary/40 hover:text-primary transition-all duration-200 py-1.5 px-3"
+        >
+          <ExternalLink className="w-3 h-3 shrink-0" />
+          {media.label}
+        </Badge>
+      </Link>
+    );
+  }
 
-
-
-// ---------------------------------
-// Export
-// ---------------------------------
-
-export default WorkSection;
+  // Single photo
+  return (
+    <div className="space-y-1.5">
+      <div className="w-full rounded-xl overflow-hidden border border-border">
+        {/* ?? falls back to an empty alt (decorative) when none is given */}
+        <img src={media.src} alt={media.alt ?? ""} className="w-full object-cover" />
+      </div>
+      {media.caption && <p className="text-xs text-muted-foreground/70 italic">{media.caption}</p>}
+    </div>
+  );
+}

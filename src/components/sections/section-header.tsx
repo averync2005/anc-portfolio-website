@@ -1,6 +1,5 @@
 /**
  * Large centered section title that links to its own anchor
- * - Scrolls away with the page (no longer sticky, so it can't sit on top of section content)
  */
 
 
@@ -22,21 +21,16 @@ import { BoxReveal } from "../reveal-animations";
 // SectionHeader
 // ---------------------------------
 
-/**
- * Title plus an optional short description underneath
- * - `className` sets the spacing below (each section passes its own margin)
- */
-export const SectionHeader = ({
-  id,
-  title,
-  desc,
-  className
-}: {
+type SectionHeaderProps = {
   id: string;
   title: string | ReactNode;
-  desc?: string;
-  className?: string;
-}) => {
+  className?: string;  // Each section sets its own spacing below
+};
+
+/**
+ * Scrolls away with the page (not sticky, so it never covers section content)
+ */
+export function SectionHeader({ id, title, className }: SectionHeaderProps) {
   return (
     <div className={cn("mb-12", className)}>
       <Link href={`#${id}`}>
@@ -46,11 +40,6 @@ export const SectionHeader = ({
           </h2>
         </BoxReveal>
       </Link>
-      {desc && (
-        <p className="mx-auto line-clamp-4 max-w-3xl font-sans font-normal text-base text-center text-muted-foreground">
-          {desc}
-        </p>
-      )}
     </div>
   );
-};
+}

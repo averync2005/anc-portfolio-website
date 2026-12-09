@@ -1,88 +1,105 @@
 "use client";
-import { cn } from "@/lib/utils";
+
+/**
+ * Nyan Cat easter egg (each press of n sends a cat across the screen, once unlocked in the console)
+ */
+
+
+
+
+// ---------------------------------
+// Imports
+// ---------------------------------
+
 import React, { useEffect, useState } from "react";
-import {
-  motion,
-  useAnimationControls,
-} from "framer-motion";
+import { motion, useAnimationControls } from "framer-motion";
 
-const getRandomHeight = () => {
-  return `${Math.random() * 100}vh`;
-};
 
-const NyanCat = () => {
-  const [divs, setDivs] = useState<
-    {
-      id: string;
-    }[]
-  >([]);
 
-  const spawnDiv = () => {
-    const newDiv = {
-      id: (Math.random() * 100000).toFixed(),
-    };
-    setDivs((prevDivs) => [...prevDivs, newDiv]);
-  };
+
+// ---------------------------------
+// Constants
+// ---------------------------------
+
+const FLIGHT_SECONDS = 5;
+
+
+
+
+// ---------------------------------
+// NyanCat
+// ---------------------------------
+
+/**
+ * Full-screen layer behind the page that holds every cat currently flying
+ */
+export default function NyanCat() {
+  const [catIds, setCatIds] = useState<string[]>([]);
+
   useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "n" && (window as any).__nyanUnlocked) spawnDiv();
-    };
+    function handleKeyDown(event: KeyboardEvent) {
+      const isUnlocked = (window as unknown as { nyanUnlocked?: boolean }).nyanUnlocked;
+      if ((event.key === "n") && isUnlocked) {
+        const newId = (Math.random() * 100000).toFixed();
+        setCatIds((currentIds) => [...currentIds, newId]);
+      }
+    }
 
     window.addEventListener("keydown", handleKeyDown);
+
     return () => {
       window.removeEventListener("keydown", handleKeyDown);
     };
-  });
+  }, []);
+
+  // Removing a cat once it leaves the screen
+  function removeCat(finishedId: string) {
+    setCatIds((currentIds) => {
+      const remainingIds = [];
+      for (const catId of currentIds) {
+        if (catId !== finishedId) {
+          remainingIds.push(catId);
+        }
+      }
+      return remainingIds;
+    });
+  }
 
   return (
     <div className="fixed left-0 top-0 w-screen h-screen overflow-hidden z-[-1]">
-      {divs &&
-        divs.map((div) => (
-          <AnimatedDiv
-            key={div.id}
-            id={div.id}
-            onCompleted={() => {
-              setDivs(divs.filter((d) => d.id !== div.id));
-            }}
-          />
-        ))}
+      {/* .map returns one flying cat per id (JSX can't hold a for-loop) */}
+      {catIds.map((catId) => (
+        <FlyingCat key={catId} onFinished={() => removeCat(catId)} />
+      ))}
     </div>
   );
-};
+}
 
-const AnimatedDiv = ({
-  id,
-  onCompleted,
-}: {
-  id: string;
-  onCompleted: () => void;
-}) => {
-  const randY = getRandomHeight();
 
+
+
+// ---------------------------------
+// FlyingCat
+// ---------------------------------
+
+/**
+ * One cat crossing left to right at a random height
+ */
+function FlyingCat({ onFinished }: { onFinished: () => void }) {
+  const [heightOnScreen] = useState(`${Math.random() * 100}vh`);  // Picked once per cat
   const controls = useAnimationControls();
 
-  React.useEffect(() => {
+  useEffect(() => {
     controls.start({
       x: "100vw",
-      y: randY,
-      transition: { duration: 5, ease: "linear" },
+      y: heightOnScreen,
+      transition: { duration: FLIGHT_SECONDS, ease: "linear" }
     });
-  }, [controls]);
+  }, [controls, heightOnScreen]);
 
   return (
-    <motion.div
-      key={id}
-      initial={{ x: "-20vw", y: randY }}
-      animate={controls}
-      onAnimationComplete={onCompleted}
-    >
-      <img
-        src="/assets/nyan-cat.gif"
-        className={cn("fixed z-10 h-40 w-auto")}
-        alt="Nyan Cat"
-      />
+    <motion.div initial={{ x: "-20vw", y: heightOnScreen }} animate={controls} onAnimationComplete={onFinished}>
+      <img src="/assets/nyan-cat.gif" className="fixed z-10 h-40 w-auto" alt="Nyan Cat" />
     </motion.div>
   );
-};
-
-export default NyanCat;
+}

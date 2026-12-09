@@ -1,21 +1,45 @@
+/**
+ * Hook that notices when the visitor opens browser devtools (starts the console easter egg)
+ */
+
+
+
+
+// ---------------------------------
+// Imports
+// ---------------------------------
+
 import { useEffect, useState } from "react";
 import { addListener, launch, stop } from "devtools-detector";
 
-export const useDevToolsOpen = () => {
+
+
+
+// ---------------------------------
+// useDevToolsOpen
+// ---------------------------------
+
+/**
+ * Flips to true the first time devtools open, then stops checking
+ */
+export function useDevToolsOpen() {
   const [isDevToolsOpen, setIsDevToolsOpen] = useState(false);
 
   useEffect(() => {
-    if (typeof window === "undefined") return;
-    addListener((isOpen) => {
+    function handleDevToolsChange(isOpen: boolean) {
       if (isOpen) {
         setIsDevToolsOpen(true);
-        stop();
+        stop();  // Only needs to fire once
       }
-    });
+    }
+
+    addListener(handleDevToolsChange);
     launch();
+
     return () => {
       stop();
     };
   }, []);
+
   return { isDevToolsOpen };
-};
+}

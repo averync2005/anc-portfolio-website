@@ -1,28 +1,34 @@
 "use client";
 
+/**
+ * Wraps the page in Lenis smooth scrolling
+ */
+
+
+
+
+// ---------------------------------
+// Imports
+// ---------------------------------
+
 import React from "react";
 import { ReactLenis } from "@/lib/lenis";
 
-interface LenisProps {
-  children: React.ReactNode;
-  isInsideModal?: boolean;
-}
 
-function SmoothScroll({ children, isInsideModal = false }: LenisProps) {
+
+
+// ---------------------------------
+// SmoothScroll
+// ---------------------------------
+
+/**
+ * Eased page scrolling (2 second glide)
+ * - Elements marked data-lenis-prevent (like the About photo rail) keep normal scrolling
+ */
+export default function SmoothScroll({ children }: { children: React.ReactNode }) {
   return (
-    <ReactLenis
-      root
-      options={{
-        duration: 2,
-        prevent: (node) => {
-          if (isInsideModal) return true;
-          return node.classList.contains("modall");
-        },
-      }}
-    >
+    <ReactLenis root options={{ duration: 2 }}>
       {children}
     </ReactLenis>
   );
 }
-
-export default SmoothScroll;

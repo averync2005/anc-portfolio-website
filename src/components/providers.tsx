@@ -1,5 +1,5 @@
 /**
- * App-wide providers (theme, preloader, tooltips, toasts)
+ * App-wide providers (theme, loading screen, tooltips, toasts)
  */
 
 
@@ -22,9 +22,9 @@ import { TooltipProvider } from "./ui/tooltip";
 // ---------------------------------
 
 /**
- * Wraps every page (dark theme by default, preloader runs before content)
+ * Wraps every page (dark theme by default, loading screen runs first)
  */
-export const Providers = ({ children }: { children: React.ReactNode }) => {
+export function Providers({ children }: { children: React.ReactNode }) {
   return (
     <ThemeProvider attribute="class" defaultTheme="dark" disableTransitionOnChange>
       <Preloader>
@@ -35,4 +35,4 @@ export const Providers = ({ children }: { children: React.ReactNode }) => {
       </Preloader>
     </ThemeProvider>
   );
-};
+}

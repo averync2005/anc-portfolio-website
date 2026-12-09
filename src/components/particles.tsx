@@ -1,250 +1,260 @@
 "use client";
 
-import React, { useRef, useEffect, useState } from "react";
+/**
+ * Drifting particle background on a canvas
+ * - Particles fade in, drift slowly, and fade out near the edges
+ * - Each particle leans toward the cursor by a random amount (magnetism)
+ * - White dots in dark mode, dark slate dots in light mode
+ */
+
+
+
+
+// ---------------------------------
+// Imports
+// ---------------------------------
+
+import React, { useRef, useEffect } from "react";
 import { useMousePosition } from "@/hooks/use-mouse-position";
 import { cn } from "@/lib/utils";
-import { usePathname } from "next/navigation";
 
-interface ParticlesProps {
+
+
+
+// ---------------------------------
+// Types
+// ---------------------------------
+
+type Particle = {
+  x: number;
+  y: number;
+  translateX: number;  // Current pull toward the cursor
+  translateY: number;
+  size: number;
+  alpha: number;
+  targetAlpha: number;  // Opacity it fades up to
+  dx: number;  // Drift per frame
+  dy: number;
+  magnetism: number;  // How strongly it follows the cursor
+};
+
+type ParticlesProps = {
   className?: string;
   quantity?: number;
-  staticity?: number;
-  ease?: number;
-  refresh?: boolean;
+  staticity?: number;  // Higher = weaker cursor pull
+  ease?: number;  // Higher = slower to catch up with the cursor
+};
+
+
+
+
+// ---------------------------------
+// Constants
+// ---------------------------------
+
+const EDGE_FADE_PIXELS = 20;  // Particles fade out within this distance of an edge
+const FADE_IN_STEP = 0.02;  // Opacity gained per frame while fading in
+
+
+
+
+// ---------------------------------
+// remapValue
+// ---------------------------------
+
+/**
+ * Maps a value from one range to another, floored at 0
+ */
+function remapValue(value: number, fromStart: number, fromEnd: number, toStart: number, toEnd: number): number {
+  const remapped = ((value - fromStart) * (toEnd - toStart)) / (fromEnd - fromStart) + toStart;
+  return Math.max(remapped, 0);
 }
 
-export default function Particles({
-  className = "",
-  quantity = 30,
-  staticity = 50,
-  ease = 50,
-  refresh = false,
-}: ParticlesProps) {
-  const pathname = usePathname();
-  const isBlogPost = pathname.startsWith("/blogs/") && pathname !== "/blogs";
 
+
+
+// ---------------------------------
+// createParticle
+// ---------------------------------
+
+/**
+ * New invisible particle at a random spot (fades in over the next frames)
+ */
+function createParticle(canvasWidth: number, canvasHeight: number): Particle {
+  return {
+    x: Math.floor(Math.random() * canvasWidth),
+    y: Math.floor(Math.random() * canvasHeight),
+    translateX: 0,
+    translateY: 0,
+    size: Math.floor(Math.random() * 2) + 0.1,  // 0.1 or 1.1 px radius
+    alpha: 0,
+    targetAlpha: parseFloat((Math.random() * 0.6 + 0.1).toFixed(1)),  // 0.1 to 0.7
+    dx: (Math.random() - 0.5) * 0.2,
+    dy: (Math.random() - 0.5) * 0.2,
+    magnetism: 0.1 + Math.random() * 4
+  };
+}
+
+
+
+
+// ---------------------------------
+// Particles
+// ---------------------------------
+
+/**
+ * Canvas that fills its container and animates every frame
+ */
+export default function Particles({ className = "", quantity = 30, staticity = 50, ease = 50 }: ParticlesProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const canvasContainerRef = useRef<HTMLDivElement>(null);
-  const context = useRef<CanvasRenderingContext2D | null>(null);
-  const circles = useRef<any[]>([]);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const contextRef = useRef<CanvasRenderingContext2D | null>(null);
+  const particlesRef = useRef<Particle[]>([]);
+  const mouseRef = useRef({ x: 0, y: 0 });  // Cursor position relative to the canvas center
+  const canvasSizeRef = useRef({ width: 0, height: 0 });
   const mousePosition = useMousePosition();
-  const mouse = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
-  const canvasSize = useRef<{ w: number; h: number }>({ w: 0, h: 0 });
-  const dpr = typeof window !== "undefined" ? window.devicePixelRatio : 1;
 
+  // Setting up the canvas and starting the animation loop
   useEffect(() => {
-    if (isBlogPost) return
-    if (canvasRef.current) {
-      context.current = canvasRef.current.getContext("2d");
+    let pixelRatio = 1;
+    if (typeof window !== "undefined") {
+      pixelRatio = window.devicePixelRatio;  // Sharper dots on high-DPI screens
     }
-    initCanvas();
+    if (canvasRef.current) {
+      contextRef.current = canvasRef.current.getContext("2d");
+    }
+
+    function clearCanvas() {
+      contextRef.current?.clearRect(0, 0, canvasSizeRef.current.width, canvasSizeRef.current.height);
+    }
+
+    function drawParticle(particle: Particle) {
+      const context = contextRef.current;
+      if (!context) {
+        return;
+      }
+
+      let fillColor = `rgba(15, 23, 42, ${particle.alpha})`;  // Slate in light mode
+      if (document.documentElement.classList.contains("dark")) {
+        fillColor = `rgba(255, 255, 255, ${particle.alpha})`;
+      }
+
+      context.translate(particle.translateX, particle.translateY);
+      context.beginPath();
+      context.arc(particle.x, particle.y, particle.size, 0, 2 * Math.PI);
+      context.fillStyle = fillColor;
+      context.fill();
+      context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);  // Undoing the translate
+    }
+
+    function addParticle() {
+      const particle = createParticle(canvasSizeRef.current.width, canvasSizeRef.current.height);
+      particlesRef.current.push(particle);
+      drawParticle(particle);
+    }
+
+    // Matching the canvas to its container and refilling it with particles
+    function resetCanvas() {
+      const container = containerRef.current;
+      const canvas = canvasRef.current;
+      const context = contextRef.current;
+      if (!container || !canvas || !context) {
+        return;
+      }
+
+      particlesRef.current.length = 0;
+      canvasSizeRef.current.width = container.offsetWidth;
+      canvasSizeRef.current.height = container.offsetHeight;
+      canvas.width = canvasSizeRef.current.width * pixelRatio;
+      canvas.height = canvasSizeRef.current.height * pixelRatio;
+      canvas.style.width = `${canvasSizeRef.current.width}px`;
+      canvas.style.height = `${canvasSizeRef.current.height}px`;
+      context.scale(pixelRatio, pixelRatio);
+
+      clearCanvas();
+      for (let particleIndex = 0; particleIndex < quantity; particleIndex++) {
+        addParticle();
+      }
+    }
+
+    // Moving, fading, and redrawing every particle (replacing any that drift off screen)
+    function animate() {
+      clearCanvas();
+      const { width, height } = canvasSizeRef.current;
+
+      for (let particleIndex = particlesRef.current.length - 1; particleIndex >= 0; particleIndex--) {
+        const particle = particlesRef.current[particleIndex];
+
+        // Fading out near whichever edge is closest
+        const closestEdge = Math.min(
+          particle.x + particle.translateX - particle.size,
+          width - particle.x - particle.translateX - particle.size,
+          particle.y + particle.translateY - particle.size,
+          height - particle.y - particle.translateY - particle.size
+        );
+        const edgeFactor = parseFloat(remapValue(closestEdge, 0, EDGE_FADE_PIXELS, 0, 1).toFixed(2));
+        if (edgeFactor > 1) {
+          particle.alpha = Math.min(particle.alpha + FADE_IN_STEP, particle.targetAlpha);
+        }
+        else {
+          particle.alpha = particle.targetAlpha * edgeFactor;
+        }
+
+        // Drifting, plus easing toward the cursor pull
+        particle.x += particle.dx;
+        particle.y += particle.dy;
+        particle.translateX += ((mouseRef.current.x / (staticity / particle.magnetism)) - particle.translateX) / ease;
+        particle.translateY += ((mouseRef.current.y / (staticity / particle.magnetism)) - particle.translateY) / ease;
+
+        const isOffScreen = (
+          (particle.x < -particle.size) ||
+          (particle.x > width + particle.size) ||
+          (particle.y < -particle.size) ||
+          (particle.y > height + particle.size)
+        );
+        if (isOffScreen) {
+          particlesRef.current.splice(particleIndex, 1);
+          addParticle();
+        }
+        else {
+          drawParticle(particle);
+        }
+      }
+
+      window.requestAnimationFrame(animate);
+    }
+
+    resetCanvas();
     animate();
-    window.addEventListener("resize", initCanvas);
+    window.addEventListener("resize", resetCanvas);
 
     return () => {
-      window.removeEventListener("resize", initCanvas);
+      window.removeEventListener("resize", resetCanvas);
     };
-  }, [isBlogPost]);
+  }, [quantity, staticity, ease]);
 
+  // Converting the cursor position to canvas-center coordinates (ignored when outside the canvas)
   useEffect(() => {
-    onMouseMove();
+    const canvas = canvasRef.current;
+    if (!canvas) {
+      return;
+    }
+
+    const bounds = canvas.getBoundingClientRect();
+    const { width, height } = canvasSizeRef.current;
+    const x = mousePosition.x - bounds.left - (width / 2);
+    const y = mousePosition.y - bounds.top - (height / 2);
+    const isInside = ((x < width / 2) && (x > -width / 2) && (y < height / 2) && (y > -height / 2));
+    if (isInside) {
+      mouseRef.current.x = x;
+      mouseRef.current.y = y;
+    }
   }, [mousePosition.x, mousePosition.y]);
-
-  useEffect(() => {
-    initCanvas();
-  }, [refresh]);
-
-  const initCanvas = () => {
-    resizeCanvas();
-    drawParticles();
-  };
-
-  const onMouseMove = () => {
-    if (canvasRef.current) {
-      const rect = canvasRef.current.getBoundingClientRect();
-      const { w, h } = canvasSize.current;
-      const x = mousePosition.x - rect.left - w / 2;
-      const y = mousePosition.y - rect.top - h / 2;
-      const inside = x < w / 2 && x > -w / 2 && y < h / 2 && y > -h / 2;
-      if (inside) {
-        mouse.current.x = x;
-        mouse.current.y = y;
-      }
-    }
-  };
-
-  type Circle = {
-    x: number;
-    y: number;
-    translateX: number;
-    translateY: number;
-    size: number;
-    alpha: number;
-    targetAlpha: number;
-    dx: number;
-    dy: number;
-    magnetism: number;
-  };
-
-  const resizeCanvas = () => {
-    if (canvasContainerRef.current && canvasRef.current && context.current) {
-      circles.current.length = 0;
-      canvasSize.current.w = canvasContainerRef.current.offsetWidth;
-      canvasSize.current.h = canvasContainerRef.current.offsetHeight;
-      canvasRef.current.width = canvasSize.current.w * dpr;
-      canvasRef.current.height = canvasSize.current.h * dpr;
-      canvasRef.current.style.width = `${canvasSize.current.w}px`;
-      canvasRef.current.style.height = `${canvasSize.current.h}px`;
-      context.current.scale(dpr, dpr);
-    }
-  };
-
-  const circleParams = (): Circle => {
-    const x = Math.floor(Math.random() * canvasSize.current.w);
-    const y = Math.floor(Math.random() * canvasSize.current.h);
-    const translateX = 0;
-    const translateY = 0;
-    const size = Math.floor(Math.random() * 2) + 0.1;
-    const alpha = 0;
-    const targetAlpha = parseFloat((Math.random() * 0.6 + 0.1).toFixed(1));
-    const dx = (Math.random() - 0.5) * 0.2;
-    const dy = (Math.random() - 0.5) * 0.2;
-    const magnetism = 0.1 + Math.random() * 4;
-    return {
-      x,
-      y,
-      translateX,
-      translateY,
-      size,
-      alpha,
-      targetAlpha,
-      dx,
-      dy,
-      magnetism,
-    };
-  };
-
-  const drawCircle = (circle: Circle, update = false) => {
-    if (context.current) {
-      const { x, y, translateX, translateY, size, alpha } = circle;
-      context.current.translate(translateX, translateY);
-      context.current.beginPath();
-      context.current.arc(x, y, size, 0, 2 * Math.PI);
-      const isDark = document.documentElement.classList.contains("dark");
-      context.current.fillStyle = isDark
-        ? `rgba(255, 255, 255, ${alpha})`
-        : `rgba(15, 23, 42, ${alpha})`;
-      context.current.fill();
-      context.current.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-      if (!update) {
-        circles.current.push(circle);
-      }
-    }
-  };
-
-  const clearContext = () => {
-    if (context.current) {
-      context.current.clearRect(
-        0,
-        0,
-        canvasSize.current.w,
-        canvasSize.current.h
-      );
-    }
-  };
-
-  const drawParticles = () => {
-    clearContext();
-    const particleCount = quantity;
-    for (let i = 0; i < particleCount; i++) {
-      const circle = circleParams();
-      drawCircle(circle);
-    }
-  };
-
-  const remapValue = (
-    value: number,
-    start1: number,
-    end1: number,
-    start2: number,
-    end2: number
-  ): number => {
-    const remapped =
-      ((value - start1) * (end2 - start2)) / (end1 - start1) + start2;
-    return remapped > 0 ? remapped : 0;
-  };
-
-  const animate = () => {
-    clearContext();
-    circles.current.forEach((circle: Circle, i: number) => {
-      // Handle the alpha value
-      const edge = [
-        circle.x + circle.translateX - circle.size, // distance from left edge
-        canvasSize.current.w - circle.x - circle.translateX - circle.size, // distance from right edge
-        circle.y + circle.translateY - circle.size, // distance from top edge
-        canvasSize.current.h - circle.y - circle.translateY - circle.size, // distance from bottom edge
-      ];
-      const closestEdge = edge.reduce((a, b) => Math.min(a, b));
-      const remapClosestEdge = parseFloat(
-        remapValue(closestEdge, 0, 20, 0, 1).toFixed(2)
-      );
-      if (remapClosestEdge > 1) {
-        circle.alpha += 0.02;
-        if (circle.alpha > circle.targetAlpha) {
-          circle.alpha = circle.targetAlpha;
-        }
-      } else {
-        circle.alpha = circle.targetAlpha * remapClosestEdge;
-      }
-      circle.x += circle.dx;
-      circle.y += circle.dy;
-      circle.translateX +=
-        (mouse.current.x / (staticity / circle.magnetism) - circle.translateX) /
-        ease;
-      circle.translateY +=
-        (mouse.current.y / (staticity / circle.magnetism) - circle.translateY) /
-        ease;
-      // circle gets out of the canvas
-      if (
-        circle.x < -circle.size ||
-        circle.x > canvasSize.current.w + circle.size ||
-        circle.y < -circle.size ||
-        circle.y > canvasSize.current.h + circle.size
-      ) {
-        // remove the circle from the array
-        circles.current.splice(i, 1);
-        // create a new circle
-        const newCircle = circleParams();
-        drawCircle(newCircle);
-      } else {
-        drawCircle(
-          {
-            ...circle,
-            x: circle.x,
-            y: circle.y,
-            translateX: circle.translateX,
-            translateY: circle.translateY,
-            alpha: circle.alpha,
-          },
-          true
-        );
-      }
-    });
-    window.requestAnimationFrame(animate);
-  };
-
-  if (isBlogPost) return null;
 
   return (
     <div
-      className={cn(
-        className,
-        "bg-gradient-to-tl",
-        "from-white via-slate-200/30 to-white",
-        "dark:from-black dark:via-zinc-600/20 dark:to-black"
-      )}
-      ref={canvasContainerRef}
+      className={cn(className, "bg-gradient-to-tl", "from-white via-slate-200/30 to-white", "dark:from-black dark:via-zinc-600/20 dark:to-black")}
+      ref={containerRef}
       aria-hidden="true"
     >
       <canvas ref={canvasRef} />

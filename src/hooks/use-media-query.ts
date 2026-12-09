@@ -1,19 +1,43 @@
-import * as React from "react";
+/**
+ * Hook that tracks whether a CSS media query currently matches
+ */
 
+
+
+
+// ---------------------------------
+// Imports
+// ---------------------------------
+
+import { useEffect, useState } from "react";
+
+
+
+
+// ---------------------------------
+// useMediaQuery
+// ---------------------------------
+
+/**
+ * True while the query matches (ex. "(max-width: 768px)" for phones), updating on resize
+ */
 export function useMediaQuery(query: string) {
-  const [value, setValue] = React.useState(false);
+  const [isMatch, setIsMatch] = useState(false);
 
-  React.useEffect(() => {
-    function onChange(event: MediaQueryListEvent) {
-      setValue(event.matches);
+  useEffect(() => {
+    const mediaQuery = window.matchMedia(query);
+
+    function handleChange(event: MediaQueryListEvent) {
+      setIsMatch(event.matches);
     }
 
-    const result = matchMedia(query);
-    result.addEventListener("change", onChange);
-    setValue(result.matches);
+    mediaQuery.addEventListener("change", handleChange);
+    setIsMatch(mediaQuery.matches);
 
-    return () => result.removeEventListener("change", onChange);
+    return () => {
+      mediaQuery.removeEventListener("change", handleChange);
+    };
   }, [query]);
 
-  return value;
+  return isMatch;
 }

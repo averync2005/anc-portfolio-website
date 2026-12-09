@@ -42,9 +42,16 @@ pnpm dev
 
 | What | Where |
 | --- | --- |
-| Work cards (stories, roles, links, photo alt text) | `src/data/work.ts` |
+| Work cards (stories, roles, links) | `src/data/work.ts` |
 | Skills | `src/data/constants.ts` |
-| Page title, description, tagline | `src/data/config.ts` |
-| About text and photo alt text | `src/components/sections/about.tsx` |
-| Photos | `public/assets/about/`, `public/assets/work/<card id>/` |
+| Page title, description, tagline, resume link, social links | `src/data/config.ts` |
+| About text | `src/components/sections/about.tsx` |
+| Photos and videos | `public/assets/about/`, `public/assets/work/<card id>/` |
+
+### Photos
+
+- Every card has a folder at `public/assets/work/<card id>/` (the `id` in `work.ts`). Whatever is in it shows up on the card, sorted by filename.
+- Supported types: `.jpg`, `.jpeg`, `.png`, `.webp`, `.gif`, `.avif`, `.svg`, `.mp4`, `.webm`, `.mov`. iPhone `.heic` photos need converting to `.jpg` first (browsers can't show them).
+- Filenames double as alt text (the description screen readers read out), so name photos descriptively. A number at the start only sets the order (`2 LUSI club fair.jpg` shows second, with the alt text "LUSI club fair"). Camera names like `IMG_3980.jpg` fall back to "<card name> photo".
+- In `public/assets/about/`, a file named `portrait` (any extension) is the portrait. Everything else goes in the scrolling photo strip.
 - Easter egg: if you can find it :)

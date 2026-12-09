@@ -1,281 +1,354 @@
+"use client";
+
 /**
- * Disclaimer: This component is not entirely my own
+ * Elastic "jelly" cursor (desktop only), adapted from an existing open-source component
+ * - An outlined blob trails the cursor with springy physics, stretching in the direction of travel
+ * - Hovering anything marked cursor-can-hover snaps the blob around that element
+ * - Doubles as the loading bar while the preloader runs
+ * - Hides over cross-origin iframes (they swallow mouse events) and inside [data-no-custom-cursor="true"]
  */
 
-"use client";
-import React, {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from "react";
-import { gsap } from "gsap";
-import { cn } from "@/lib/utils";
-import { useMouse } from "@/hooks/use-mouse";
-import { usePreloader } from "../preloader";
-import { useMediaQuery } from "@/hooks/use-media-query";
-import { usePathname } from "next/navigation";
 
-// Gsap Ticker Function
-function useTicker(callback: any, paused: boolean) {
+
+
+// ---------------------------------
+// Imports
+// ---------------------------------
+
+// React and animation
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { gsap } from "gsap";
+
+// Hooks and helpers
+import { useMouse } from "@/hooks/use-mouse";
+import { useMediaQuery } from "@/hooks/use-media-query";
+import { usePreloader } from "../preloader";
+import { cn } from "@/lib/utils";
+
+
+
+
+// ---------------------------------
+// Constants
+// ---------------------------------
+
+const CURSOR_DIAMETER = 50;  // Pixels when not hovering anything
+const IFRAME_MARGIN = 4;  // Pixels from an iframe's edge that count as entering it
+const IFRAME_HIDE_DELAY_MS = 200;
+const VELOCITY_GAIN = 1.2;  // Exaggerates stretch relative to actual speed
+
+
+
+
+// ---------------------------------
+// Types
+// ---------------------------------
+
+// GSAP quickSetters (fast per-frame style writers) for the blob
+type BlobSetters = {
+  x?: (value: number) => void;
+  y?: (value: number) => void;
+  rotate?: (value: number) => void;
+  scaleX?: (value: number) => void;
+  scaleY?: (value: number) => void;
+  width?: (value: number) => void;
+  height?: (value: number) => void;
+  opacity?: (value: number) => void;
+};
+
+
+
+
+// ---------------------------------
+// useTicker
+// ---------------------------------
+
+// Running a callback on every GSAP animation frame while not paused
+function useTicker(callback: () => void, isPaused: boolean) {
   useEffect(() => {
-    if (!paused && callback) {
+    if (!isPaused) {
       gsap.ticker.add(callback);
     }
+
     return () => {
       gsap.ticker.remove(callback);
     };
-  }, [callback, paused]);
+  }, [callback, isPaused]);
 }
 
-const EMPTY = {} as {
-  x: Function;
-  y: Function;
-  r?: Function;
-  width?: Function;
-  rt?: Function;
-  sx?: Function;
-  sy?: Function;
-  opacity?: Function;
-  height?: Function;
-};
-function useInstance(value = {}) {
-  const ref = useRef(EMPTY);
-  if (ref.current === EMPTY) {
-    ref.current = typeof value === "function" ? value() : value;
+
+
+
+// ---------------------------------
+// getStretch
+// ---------------------------------
+
+/**
+ * How much to squash the blob for a given velocity (0 to 0.35)
+ */
+function getStretch(velocityX: number, velocityY: number) {
+  const speed = Math.sqrt((velocityX ** 2) + (velocityY ** 2));
+  return Math.min(speed / 735, 0.35);
+}
+
+
+
+
+// ---------------------------------
+// getAngleDegrees
+// ---------------------------------
+
+// Direction of travel in degrees
+function getAngleDegrees(velocityX: number, velocityY: number) {
+  return (Math.atan2(velocityY, velocityX) * 180) / Math.PI;
+}
+
+
+
+
+// ---------------------------------
+// getHoverTargetBounds
+// ---------------------------------
+
+/**
+ * Bounds of the nearest cursor-can-hover element (the element itself or up to two parents), or null
+ */
+function getHoverTargetBounds(element: HTMLElement) {
+  if (element.classList.contains("cursor-can-hover")) {
+    return element.getBoundingClientRect();
   }
-  return ref.current;
-}
+  if (element.parentElement?.classList.contains("cursor-can-hover")) {
+    return element.parentElement.getBoundingClientRect();
+  }
+  if (element.parentElement?.parentElement?.classList.contains("cursor-can-hover")) {
+    return element.parentElement.parentElement.getBoundingClientRect();
+  }
 
-// Function for Mouse Move Scale Change
-function getScale(diffX: number, diffY: number) {
-  const distance = Math.sqrt(Math.pow(diffX, 2) + Math.pow(diffY, 2));
-  return Math.min(distance / 735, 0.35);
-}
-
-// Function For Mouse Movement Angle in Degrees
-function getAngle(diffX: number, diffY: number) {
-  return (Math.atan2(diffY, diffX) * 180) / Math.PI;
-}
-
-function getRekt(el: HTMLElement) {
-  if (el.classList.contains("cursor-can-hover"))
-    return el.getBoundingClientRect();
-  else if (el.parentElement?.classList.contains("cursor-can-hover"))
-    return el.parentElement.getBoundingClientRect();
-  else if (
-    el.parentElement?.parentElement?.classList.contains("cursor-can-hover")
-  )
-    return el.parentElement.parentElement.getBoundingClientRect();
   return null;
 }
 
-const CURSOR_DIAMETER = 50;
 
-function ElasticCursor() {
-  const pathname = usePathname();
-  const isBlogPost = pathname.startsWith("/blogs/") && pathname !== "/blogs";
 
+
+// ---------------------------------
+// ElasticCursor
+// ---------------------------------
+
+/**
+ * Blob plus a small inverted dot at the exact cursor position
+ */
+export default function ElasticCursor() {
   const { loadingPercent, isLoading } = usePreloader();
   const isMobile = useMediaQuery("(max-width: 768px)");
-
-  // React Refs for Jelly Blob and Text
-  const jellyRef = useRef<HTMLDivElement>(null);
-  const dotRef = useRef<HTMLDivElement>(null);
-  const [isHovering, setIsHovering] = useState(false);
-  const [isHidden, setIsHidden] = useState(false);
   const { x, y } = useMouse();
 
-  // Save pos and velocity Objects
-  const pos = useInstance(() => ({ x: 0, y: 0 }));
-  const vel = useInstance(() => ({ x: 0, y: 0 }));
-  const set = useInstance();
+  const blobRef = useRef<HTMLDivElement>(null);
+  const dotRef = useRef<HTMLDivElement>(null);
+  const positionRef = useRef({ x: 0, y: 0 });  // Blob position (eased toward the cursor)
+  const velocityRef = useRef({ x: 0, y: 0 });
+  const settersRef = useRef<BlobSetters>({});
+  const isOverIframeRef = useRef(false);  // A ref so the animation loop doesn't re-render
 
-  // Set GSAP quick setter Values on useLayoutEffect Update
+  const [isHovering, setIsHovering] = useState(false);
+  const [isHidden, setIsHidden] = useState(false);
+  const [hasCursorMoved, setHasCursorMoved] = useState(false);
+
+  // Creating the quickSetters once the blob exists
   useLayoutEffect(() => {
-    set.x = gsap.quickSetter(jellyRef.current, "x", "px");
-    set.y = gsap.quickSetter(jellyRef.current, "y", "px");
-    set.r = gsap.quickSetter(jellyRef.current, "rotate", "deg");
-    set.sx = gsap.quickSetter(jellyRef.current, "scaleX");
-    set.sy = gsap.quickSetter(jellyRef.current, "scaleY");
-    set.width = gsap.quickSetter(jellyRef.current, "width", "px");
-    set.height = gsap.quickSetter(jellyRef.current, "height", "px");
-    set.opacity = gsap.quickSetter([jellyRef.current, dotRef.current], "opacity");
+    const blob = blobRef.current;
+    settersRef.current = {
+      x: gsap.quickSetter(blob, "x", "px") as (value: number) => void,
+      y: gsap.quickSetter(blob, "y", "px") as (value: number) => void,
+      rotate: gsap.quickSetter(blob, "rotate", "deg") as (value: number) => void,
+      scaleX: gsap.quickSetter(blob, "scaleX") as (value: number) => void,
+      scaleY: gsap.quickSetter(blob, "scaleY") as (value: number) => void,
+      width: gsap.quickSetter(blob, "width", "px") as (value: number) => void,
+      height: gsap.quickSetter(blob, "height", "px") as (value: number) => void,
+      opacity: gsap.quickSetter([blob, dotRef.current], "opacity") as (value: number) => void
+    };
   }, []);
 
-  // Start Animation loop
+  /**
+   * One animation frame
+   * - Free-floating: follow the eased position and stretch along the velocity
+   * - Hovering or loading: hold still and stay upright
+   */
   const loop = useCallback(() => {
-    if (!set.width || !set.sx || !set.sy || !set.r) return;
-    // Calculate angle and scale based on velocity
-    var rotation = getAngle(+vel.x, +vel.y); // Mouse Move Angle
-    var scale = getScale(+vel.x, +vel.y); // Blob Squeeze Amount
-
-    // Set GSAP quick setter Values on Loop Function
-    if (!isHovering && !isLoading) {
-      set.x(pos.x);
-      set.y(pos.y);
-      set.width(50 + scale * 300);
-      set.r(rotation);
-      set.sx(1 + scale);
-      set.sy(1 - scale * 2);
-    } else {
-      set.r(0);
+    const setters = settersRef.current;
+    if (!setters.x || !setters.y || !setters.width || !setters.scaleX || !setters.scaleY || !setters.rotate || !setters.opacity) {
+      return;
     }
 
-    if (isHidden || overIframeRef.current) {
-      set.opacity?.(0);
-    } else {
-      set.opacity?.(1);
+    const rotation = getAngleDegrees(velocityRef.current.x, velocityRef.current.y);
+    const stretch = getStretch(velocityRef.current.x, velocityRef.current.y);
+
+    if (!isHovering && !isLoading) {
+      setters.x(positionRef.current.x);
+      setters.y(positionRef.current.y);
+      setters.width(CURSOR_DIAMETER + stretch * 300);
+      setters.rotate(rotation);
+      setters.scaleX(1 + stretch);
+      setters.scaleY(1 - stretch * 2);
+    }
+    else {
+      setters.rotate(0);
+    }
+
+    if (isHidden || isOverIframeRef.current) {
+      setters.opacity(0);
+    }
+    else {
+      setters.opacity(1);
     }
   }, [isHovering, isLoading, isHidden]);
 
-  // Cross-origin iframes swallow mousemove without firing any parent event.
-  // A ref (not state) avoids re-renders in the animation loop.
-  const overIframeRef = useRef(false);
-
-  // Cross-origin iframes swallow mousemove. We arm a hide timer only when the
-  // last mousemove position was at an iframe's boundary — nothing else ever
-  // hides the cursor. No blur/focus handlers: those fire for DevTools, address
-  // bar focus, etc., which would cause spurious flicker.
+  /**
+   * Hiding over iframes
+   * - Cross-origin iframes swallow mousemove, so a hide timer starts whenever the last move was at an iframe's edge
+   * - No blur/focus handlers (they also fire for devtools and the address bar, which would flicker)
+   */
   useEffect(() => {
-    if (isMobile) return;
-    let timer: ReturnType<typeof setTimeout>;
-    const MARGIN = 4; // px from iframe edge that counts as "entering"
-    const onMove = (e: MouseEvent) => {
-      clearTimeout(timer);
-      overIframeRef.current = false;
-      const iframes = document.querySelectorAll("iframe");
-      let nearIframe = false;
-      iframes.forEach((iframe) => {
-        const r = iframe.getBoundingClientRect();
-        if (r.width === 0 || r.height === 0) return; // skip collapsed/hidden iframes
-        if (
-          e.clientX >= r.left - MARGIN && e.clientX <= r.right  + MARGIN &&
-          e.clientY >= r.top  - MARGIN && e.clientY <= r.bottom + MARGIN
-        ) nearIframe = true;
-      });
-      if (nearIframe) timer = setTimeout(() => { overIframeRef.current = true; }, 200);
-    };
-    document.addEventListener("mousemove", onMove);
+    if (isMobile) {
+      return;
+    }
+
+    let hideTimer: ReturnType<typeof setTimeout>;
+
+    function handleMove(event: MouseEvent) {
+      clearTimeout(hideTimer);
+      isOverIframeRef.current = false;
+
+      let isNearIframe = false;
+      for (const iframe of Array.from(document.querySelectorAll("iframe"))) {
+        const bounds = iframe.getBoundingClientRect();
+        if ((bounds.width === 0) || (bounds.height === 0)) {
+          continue;  // Collapsed or hidden iframe
+        }
+
+        const isInsideX = ((event.clientX >= bounds.left - IFRAME_MARGIN) && (event.clientX <= bounds.right + IFRAME_MARGIN));
+        const isInsideY = ((event.clientY >= bounds.top - IFRAME_MARGIN) && (event.clientY <= bounds.bottom + IFRAME_MARGIN));
+        if (isInsideX && isInsideY) {
+          isNearIframe = true;
+        }
+      }
+
+      if (isNearIframe) {
+        hideTimer = setTimeout(() => {
+          isOverIframeRef.current = true;
+        }, IFRAME_HIDE_DELAY_MS);
+      }
+    }
+
+    document.addEventListener("mousemove", handleMove);
+
     return () => {
-      document.removeEventListener("mousemove", onMove);
-      clearTimeout(timer);
+      document.removeEventListener("mousemove", handleMove);
+      clearTimeout(hideTimer);
     };
   }, [isMobile]);
 
-  const [cursorMoved, setCursorMoved] = useState(false);
-  // Run on Mouse Move
+  /**
+   * Reacting to each mouse move (after loading finishes)
+   * - Over a hover target: spring the blob around it
+   * - Otherwise: back to a circle, easing toward the cursor
+   */
   useLayoutEffect(() => {
-    if (isMobile) return;
-    // Calculate Everything Function
-    const setFromEvent = (e: MouseEvent) => {
-      if (!jellyRef.current) return;
-      if (!cursorMoved) {
-        setCursorMoved(true);
+    if (isMobile || isLoading) {
+      return;
+    }
+
+    function handleMouseMove(event: MouseEvent) {
+      const blob = blobRef.current;
+      if (!blob) {
+        return;
       }
-      const el = e.target as HTMLElement;
-      const hoverElemRect = getRekt(el);
-      if (hoverElemRect) {
-        const rect = el.getBoundingClientRect();
+      setHasCursorMoved(true);
+
+      const target = event.target as HTMLElement;
+      if (getHoverTargetBounds(target)) {
+        const targetBounds = target.getBoundingClientRect();
         setIsHovering(true);
-        gsap.to(jellyRef.current, {
-          rotate: 0,
-          duration: 0,
-        });
-        gsap.to(jellyRef.current, {
-          width: el.offsetWidth + 20,
-          height: el.offsetHeight + 20,
-          x: rect.left + rect.width / 2,
-          y: rect.top + rect.height / 2,
+        gsap.to(blob, { rotate: 0, duration: 0 });
+        gsap.to(blob, {
+          width: target.offsetWidth + 20,
+          height: target.offsetHeight + 20,
+          x: targetBounds.left + (targetBounds.width / 2),
+          y: targetBounds.top + (targetBounds.height / 2),
           borderRadius: 10,
           duration: 1.5,
-          ease: "elastic.out(1, 0.3)",
+          ease: "elastic.out(1, 0.3)"
         });
-
-      } else {
-        gsap.to(jellyRef.current, {
-          borderRadius: 50,
-          width: CURSOR_DIAMETER,
-          height: CURSOR_DIAMETER,
-        });
+      }
+      else {
+        gsap.to(blob, { borderRadius: 50, width: CURSOR_DIAMETER, height: CURSOR_DIAMETER });
         setIsHovering(false);
       }
 
-      // Check for hide flag
-      const shouldHide = !!el.closest('[data-no-custom-cursor="true"]');
+      // Hiding inside elements that opt out, and showing the normal cursor there
+      const shouldHide = (target.closest('[data-no-custom-cursor="true"]') !== null);
       setIsHidden(shouldHide);
-
-      // Update body cursor style to ensure default cursor shows up when custom is hidden
       if (shouldHide) {
-        document.body.style.cursor = 'auto';
+        document.body.style.cursor = "auto";
       }
 
-      // Mouse X and Y
-      const x = e.clientX;
-      const y = e.clientY;
-
-      // Animate Position and calculate Velocity with GSAP
-      gsap.to(pos, {
-        x: x,
-        y: y,
+      // Springing the blob toward the cursor (velocity = remaining distance, feeds the stretch)
+      const cursorX = event.clientX;
+      const cursorY = event.clientY;
+      gsap.to(positionRef.current, {
+        x: cursorX,
+        y: cursorY,
         duration: 1.5,
         ease: "elastic.out(1, 0.5)",
         onUpdate: () => {
-          // @ts-ignore
-          vel.x = (x - pos.x) * 1.2;
-          // @ts-ignore
-          vel.y = (y - pos.y) * 1.2;
-        },
+          velocityRef.current.x = (cursorX - positionRef.current.x) * VELOCITY_GAIN;
+          velocityRef.current.y = (cursorY - positionRef.current.y) * VELOCITY_GAIN;
+        }
       });
 
       loop();
-    };
+    }
 
-    if (!isLoading) window.addEventListener("mousemove", setFromEvent);
+    window.addEventListener("mousemove", handleMouseMove);
+
     return () => {
-      if (!isLoading) window.removeEventListener("mousemove", setFromEvent);
+      window.removeEventListener("mousemove", handleMouseMove);
     };
   }, [isLoading]);
 
+  // Using the blob as a loading bar while the preloader runs (grows to 200vw at 100%)
   useEffect(() => {
-    if (!jellyRef.current) return;
-    jellyRef.current.style.height = "2rem"; // "8rem";
-    jellyRef.current.style.borderRadius = "1rem";
-    jellyRef.current.style.width = loadingPercent * 2 + "vw";
+    const blob = blobRef.current;
+    if (!blob) {
+      return;
+    }
+    blob.style.height = "2rem";
+    blob.style.borderRadius = "1rem";
+    blob.style.width = `${loadingPercent * 2}vw`;
   }, [loadingPercent]);
 
-  useTicker(loop, isLoading || !cursorMoved || isMobile);
-  if (isMobile || isBlogPost) return null;
+  useTicker(loop, isLoading || !hasCursorMoved || isMobile);
 
-  // Return UI
+  if (isMobile) {
+    return null;
+  }
+
   return (
     <>
       <div
-        ref={jellyRef}
-        id={"jelly-id"}
+        ref={blobRef}
+        id="jelly-id"
         className={cn(
-          `w-[${CURSOR_DIAMETER}px] h-[${CURSOR_DIAMETER}px] border-2 border-black dark:border-white`,
-          "jelly-blob fixed left-0 top-0 rounded-lg z-[999] pointer-events-none will-change-transform",
+          "w-[50px] h-[50px] border-2 border-black dark:border-white",
+          "jelly-blob fixed left-0 top-0 rounded-lg pointer-events-none will-change-transform",
           "translate-x-[-50%] translate-y-[-50%]"
         )}
-        style={{
-          zIndex: 100,
-          backdropFilter: "invert(100%)",
-        }}
+        style={{ zIndex: 100, backdropFilter: "invert(100%)" }}
       ></div>
       <div
         ref={dotRef}
         className="w-3 h-3 rounded-full fixed translate-x-[-50%] translate-y-[-50%] pointer-events-none transition-none duration-300"
-        style={{
-          top: y,
-          left: x,
-          backdropFilter: "invert(100%)",
-          zIndex: 101,
-        }}
+        style={{ top: y, left: x, backdropFilter: "invert(100%)", zIndex: 101 }}
       ></div>
     </>
   );
 }
-
-export default ElasticCursor;

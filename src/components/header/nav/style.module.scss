@@ -1,3 +1,12 @@
+// Menu panel that drops down from the header
+
+
+
+
+// ---------------------------------
+// Nav
+// ---------------------------------
+
 .nav {
   overflow: hidden;
 
@@ -5,7 +14,7 @@
     position: relative;
     display: flex;
     gap: 50px;
-    margin-bottom: 12px; // prev 80px
+    margin-bottom: 12px;
   }
 
   .container {
@@ -14,6 +23,13 @@
     justify-content: space-between;
   }
 }
+
+
+
+
+// ---------------------------------
+// Larger screens
+// ---------------------------------
 
 @media only screen and (min-width: 1000px) {
   .nav {
