@@ -231,7 +231,7 @@ const projects: WorkItem[] = [
     id: "capstone",
     group: "project",
     name: "Resilient Cloud-to-Edge Agentic Robotic System",
-    subtitle: "ECE 257/258 Senior Capstone",
+    subtitle: "ECE 257/258 Senior Capstone and IDEAS Final Artifact",
     date: "Aug 2026 – Present",
     category: "Senior Capstone",
     oneliner: "Building a robot that stays safe when it loses its connection to the cloud.",
@@ -241,11 +241,43 @@ const projects: WorkItem[] = [
         story: [
           "For my senior capstone, a partner and I are building a robot that splits its thinking between the cloud and the device itself. A cloud agent built on Google's Gemini handles the big-picture reasoning and sends tasks to an edge agent, which runs Google's Gemma model locally on an NVIDIA Jetson Orin Nano (a small computer built for running AI on devices). The edge agent then drives a Hiwonder xArm, a tabletop robot arm with six servo motors that we borrowed from Lehigh's First-Year Rossin Engineering (FYRE) program.",
           "One application we have in mind is a robot arm that physically operates industrial control panels, which can be complex and expensive to replace. What we're adding is a plan for when the connection drops. Existing systems can handle a slow connection or a single failed server, but not a full disconnection. Ours should stop the arm safely within a set time, hold on to actions that can wait, and pick back up correctly once the connection returns.",
+          "The project is also my IDEAS final artifact, which looks at the same system through the lens of AI safety and ethics. The capstone side focuses on the technical build. The IDEAS side focuses on designing the system to be safe and deciding which features it needs. Those include a heartbeat signal that catches a lost connection, limits on every joint angle, and the steps the edge agent takes on its own when the cloud connection drops. It also looks at where a system like this could be used around people and includes an ethical analysis of how it could be dangerous, fail to work, or cause losses.",
           "I lead the software and the project management, and I've done a lot of hands-on hardware work alongside my partner, who leads the hardware. I built the system one layer at a time, starting with the cloud agent in LangGraph with a web chat interface. Only one configuration file knows which AI model it uses, so we can swap models without touching the rest of the code. Getting Gemma running on the Jetson took some debugging. It started at 2 to 3 tokens per second (a measure of how fast a model writes) because its container was built for a newer version of NVIDIA's CUDA platform than the board runs, and matching the versions brought it to 20 to 24. I also set the Jetson to boot without a desktop to free up memory for the model. Then I connected the two agents over A2A (Agent2Agent, an open standard for AI agents to talk to each other) through an encrypted link over a USB-C cable.",
-          "Safety shaped how I wrote the arm code. Every move is checked against each servo's limits before anything is sent, and Gemma never outputs raw angles. It can only name one of the poses we taught the arm or a button to press, and our own code rejects anything that isn't on the list. In November the full chain worked live, from a request typed to the cloud agent all the way to the arm pressing a button on a control panel. The code now has about 140 automated tests that run against a simulated arm.",
+          "I also built safety checks directly into the arm code. Every move is checked against each servo's limits before anything is sent, and Gemma never outputs raw angles. It can only name one of the poses we taught the arm or a button to press, and our own code rejects anything that isn't on the list. In November the full chain worked live, from a request typed to the cloud agent all the way to the arm pressing a button on a control panel. The code now has about 140 automated tests that run against a simulated arm.",
           "We finished the first semester with a successful final presentation and hardware demo. Next semester we'll test the system against injected faults, build the logic for queuing and reconnecting, add a custom control panel board, and run our final verification trials."
         ]
       }
+    ],
+    media: [
+      { type: "link", label: "Project Code on GitHub", url: "https://github.com/averync2005/resilient-agentic-robot" }
+    ]
+  },
+  {
+    id: "smm2-clear-rate",
+    group: "project",
+    name: "Super Mario Maker 2 Clear Rate Predictor",
+    subtitle: "CSE 330 Deep Learning",
+    date: "Sep 2026 – Dec 2026",
+    category: "Course Project",
+    oneliner: "Can a neural network tell how hard a level is before anyone plays it?",
+    roles: [
+      {
+        date: "Sep 2026 – Dec 2026",
+        story: [
+          "Super Mario Maker 2 is a game where players build their own Mario levels and publish them for others to try. Some levels are simple, and some almost no one can beat. For our deep learning final project, a team of four of us set out to predict how hard a level is from its design alone, before anyone has attempted it. We measured difficulty with clear rate (the share of attempts that end in a win). We trained on 8,121 levels from a public Super Mario Maker 2 dataset, keeping only levels with at least 500 attempts so their clear rates were reliable.",
+          "Every level has two areas. The overworld is the main course and always runs horizontally. The subworld is a second area that can run horizontally or vertically, and a level without one still stores it as an empty area. Each area is saved as lists of terrain tiles and objects with their positions and sizes. The level also has settings like the theme, the timer, rising water or lava, and an optional clear condition (an extra rule like defeating five Goombas).",
+          "I helped build the shared data pipeline that turns those files into something a network can read. It decompresses and parses each level, then draws every area as a grid of tiles with 12 channels (like 12 transparent maps stacked on top of each other). Each channel marks one category: solid, semisolid, conditional, movement, hazard, enemy, helper, collectible, interactive, airborne, liquid, and in bounds. A tile gets a 1 in every channel that applies, so a Bullet Bill launcher counts as both solid and a hazard. A ? Block holding a mushroom also gets the helper channel. We sorted all 133 object types into these categories and handled special cases like frozen coins and winged enemies. The in-bounds channel separates real tiles from empty padding, and everything else about the level (like the timer, game style, theme, and clear condition) becomes 150 numbers that skip the grids entirely.",
+          "Each of us then designed one network. Mine was a padded convolutional neural network (CNN), a type of network that scans an image-like grid for patterns. Levels come in different sizes, so every area is padded to the largest possible size: 27 by 240 tiles for horizontal areas and 168 by 48 for vertical ones. That gives the network three inputs, shown as the three rows in the diagram below: the overworld, a horizontal subworld, and a vertical subworld. Whichever subworld a level doesn't use stays all zeros.",
+          "Each input runs through its own branch based on ResNet-18, a well-known image recognition network. I changed the first layer to work tile by tile so small details like a one-tile gap survive. I also flattened each branch's output instead of averaging it, so the network keeps track of where things are in the level. The three branches and the 150 level numbers then join into one list of 1,638 values, and two fully connected layers turn that list into a single number between 0 and 1: the predicted clear rate.",
+          "A lot of this built directly on what we learned in class. The residual blocks follow the version we implemented in a homework assignment, and every network shared the same training setup: the Adam optimizer, binary cross-entropy loss, batches of 32, and an 80/10/10 split into training, validation, and test levels. We tuned the learning rate and the number of epochs (full passes through the training data), and we kept the weights from whichever epoch had the lowest validation loss. I compared a learning rate of 0.001 over 25 epochs with 0.0001 over 50, and the faster rate did better. On 799 levels it had never seen, my network reached an R² of 0.478, meaning it explained about 48% of the variation in clear rate. The best network on the team was a CNN that averages each area down to a fixed set of features, which reached 0.562.",
+          "My network started overfitting after about 10 epochs, and the biggest limit was data. Levels are complex, with thousands of tiles and over a hundred object types. About 6,500 training levels isn't much for a network with 2.5 million weights. We likely could have trained on many more levels, but our computing resources limited how many we could encode and train on. Other next steps include keeping the 8% of levels our parser couldn't read, scaling the level features to a common range, and adding regularization to slow overfitting.",
+          "I also created the document that visualized the level data and organized the project's materials for the team. We closed with a group presentation and a final report."
+        ]
+      }
+    ],
+    media: [
+      { type: "link", label: "Project Code on GitHub", url: "https://github.com/ShinyHydropi/SMM2-difficulty-predictor" },
+      { type: "link", label: "Super Mario Maker 2 Dataset on Hugging Face", url: "https://huggingface.co/datasets/TheGreatRambler/mm2_level" }
     ]
   },
   {
